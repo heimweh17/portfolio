@@ -328,11 +328,11 @@ const PROJECTS = [
     tech: ["React", "Leaflet", "PostgreSQL", "FastAPI", "Vite", "TypeScript"],
     links: {
       demo: "https://thegeodashboard.vercel.app/",
-      code: "https://github.com/heimweh17/Geo-Dashboard",
+      code: "https://github.com/heimweh17/Geography-Dashboard",
     },
     screenshots: [
       "/screenshots/geodashboard-map-2026.webp",
-      "/screenshots/geodashboard-heatmap-2026.webp",
+      "/screenshots/geodashboard-compare-2026.webp",
     ],
     categories: ["地理与地图", "Web 与数据"],
   },
