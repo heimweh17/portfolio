@@ -83,8 +83,8 @@ export function HomePage() {
       <section id="overview" tabIndex={-1} className="folio-wrap folio-hero" aria-labelledby="hero-name">
         <div className="folio-hero-copy">
           <h1 id="hero-name" tabIndex={-1}>Alex Liu</h1>
-          <p className="folio-lead">I’m Alex, a computer science student at the University of Florida, where I also study GIS. I’ve been editing OpenStreetMap since high school, and I still catch myself looking up new places on a map after a trip. At UF’s GeoPlan Center, I review Florida crash records and write tools to help with that work.</p>
-          <p className="folio-lead">I spent a summer in Kansas City setting up and repairing servers. I follow college football closely enough that I ended up building my own rankings site. I also like getting away from my desk to take photos or play a few games of badminton or pickleball.</p>
+          <p className="folio-lead">I’m Alex, a computer science student at the University of Florida, where I also study GIS. I’ve been editing OpenStreetMap since high school, and I still catch myself looking up new places on a map after a trip. At UF’s GeoPlan Center, I evaluate AI-generated intersection boundaries and build tools for reviewing crash reports.</p>
+          <p className="folio-lead">I spent a summer in Kansas City setting up and repairing servers. That experience led me to build a small home lab of my own. I follow college football closely enough that I made a rankings site, and I like getting away from my desk to take photos or play badminton or pickleball.</p>
         </div>
         <img className="folio-portrait" src="/me.jpg" alt="Alex Liu outdoors by the water" fetchPriority="high" />
       </section>
@@ -97,8 +97,8 @@ export function HomePage() {
 
       <section id="projects" tabIndex={-1} className="folio-wrap folio-section" aria-labelledby="home-projects">
         <h2 id="home-projects">Projects</h2>
-        <div className="folio-feature-grid">{projects.slice(0, 2).map((project) => <ProjectCard project={project} key={project.slug} />)}</div>
-        <div className="folio-project-grid">{projects.slice(2).map((project) => <ProjectCard project={project} key={project.slug} />)}</div>
+        <div className="folio-feature-grid">{projects.slice(0, 3).map((project) => <ProjectCard project={project} key={project.slug} />)}</div>
+        <div className="folio-project-grid">{projects.slice(3).map((project) => <ProjectCard project={project} key={project.slug} />)}</div>
       </section>
 
       <About />

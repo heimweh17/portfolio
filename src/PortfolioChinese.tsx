@@ -331,8 +331,8 @@ const PROJECTS = [
       code: "https://github.com/heimweh17/Geo-Dashboard",
     },
     screenshots: [
-      "/screenshots/geodashboard-1.png",
-      "/screenshots/geodashboard-2.png",
+      "/screenshots/geodashboard-map-2026.webp",
+      "/screenshots/geodashboard-heatmap-2026.webp",
     ],
     categories: ["地理与地图", "Web 与数据"],
   },
