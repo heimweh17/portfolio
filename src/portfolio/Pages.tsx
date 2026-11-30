@@ -142,7 +142,7 @@ export function ProjectPage() {
         <ProjectActions links={project.links} />
       </header>
       {project.screenshots?.length ? <Gallery key={project.slug} title={project.name} images={project.screenshots} /> : null}
-      <div className="folio-detail-grid">
+      {(project.highlights.length > 0 || project.smallProjects || project.stack.length > 0) && <div className="folio-detail-grid">
         <section aria-labelledby="project-notes">
           <h2 id="project-notes">{project.smallProjects ? "Projects in this collection" : "Technical highlights"}</h2>
           {project.highlights.length > 0 && <ul className="folio-detail-list">{project.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}</ul>}
@@ -152,8 +152,8 @@ export function ProjectPage() {
             </article>
           ))}
         </section>
-        <aside><h2>Stack</h2><Tags items={project.stack} /></aside>
-      </div>
+        {project.stack.length > 0 && <aside><h2>Stack</h2><Tags items={project.stack} /></aside>}
+      </div>}
     </article>
   );
 }

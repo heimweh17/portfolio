@@ -274,6 +274,15 @@ export const projects: Project[] = [
     links: { code: "https://github.com/heimweh17/Grade-Track" },
   },
   {
+    slug: "home-lab-infrastructure",
+    name: "Home Lab Infrastructure",
+    subtitle: "Personal infrastructure project",
+    summary: "Project details coming soon.",
+    highlights: [],
+    stack: [],
+    links: {},
+  },
+  {
     slug: "other-projects",
     name: "Other Projects",
     subtitle: "Algorithms, Systems Programming & Small Builds",
