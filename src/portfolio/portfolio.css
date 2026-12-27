@@ -2,7 +2,7 @@
 
 html:has(.folio) { scroll-behavior: auto; }
 
-.folio, .folio-zh {
+.folio {
   --folio-paper: #f9fbfe;
   --folio-ink: #253445;
   --folio-muted: #506174;
@@ -13,9 +13,6 @@ html:has(.folio) { scroll-behavior: auto; }
   --folio-surface: #ffffff;
   --folio-radius: 13px;
   --folio-ease: cubic-bezier(.22,.8,.25,1);
-}
-
-.folio {
   min-height: 100vh;
   background: var(--folio-paper);
   color: var(--folio-ink);
@@ -126,7 +123,7 @@ html:has(.folio) { scroll-behavior: auto; }
 .folio-hero h1 { font-size: clamp(3rem, 5.6vw, 4.65rem); }
 .folio .folio-lead { font-size: clamp(1rem, 1.3vw, 1.13rem); color: var(--folio-muted); max-width: 56ch; }
 .folio-hero .folio-lead, .folio-page-head .folio-lead { margin-top: .7rem; }
-.folio .folio-incoming, .folio-zh .folio-incoming { color: var(--folio-accent); font-size: 1rem; font-weight: 700; line-height: 1.5; text-wrap: balance; }
+.folio .folio-incoming { color: var(--folio-accent); font-size: 1rem; font-weight: 700; line-height: 1.5; text-wrap: balance; }
 .folio-incoming span { display: block; color: var(--folio-muted); font-size: .88rem; font-weight: 500; }
 .folio .folio-incoming { margin: .65rem 0 1.25rem; }
 .folio-portrait { display: block; width: 100%; aspect-ratio: 1.5; object-fit: cover; object-position: center 52%; border-radius: var(--folio-radius); }
@@ -291,6 +288,3 @@ html:has(.folio) { scroll-behavior: auto; }
   .folio *, .folio *::before, .folio *::after { animation: none !important; transition: none !important; }
   .folio-project-link:hover .folio-card-media img { transform: none; }
 }
-
-.folio-zh { font-family: "Manrope", "PingFang SC", "Microsoft YaHei", sans-serif; }
-.folio-zh h1 { font-family: "Songti SC", SimSun, serif; }

@@ -20,23 +20,23 @@ const router = createBrowserRouter([
   {
     element: <><Outlet /><ScrollRestoration /></>,
     children: [
-      {
+      ...["/", "/zh"].map((path) => ({
+        path,
         element: <App />,
         children: [
           { index: true, element: <HomePage /> },
-          { path: "projects", element: <Navigate replace to="/#projects" /> },
+          { path: "projects", element: <Navigate replace to={path + "#projects"} /> },
           { path: "projects/:slug", element: <ProjectPage /> },
-          { path: "experience", element: <Navigate replace to="/#experience" /> },
-          { path: "experience/uf-sase", element: <Navigate replace to="/beyond-work#uf-sase" /> },
+          { path: "experience", element: <Navigate replace to={path + "#experience"} /> },
+          { path: "experience/uf-sase", element: <Navigate replace to={path === "/" ? "/beyond-work#uf-sase" : "/zh/beyond-work#uf-sase"} /> },
           { path: "experience/:slug", element: <ExperienceDetailPage /> },
-          { path: "about", element: <Navigate replace to="/#about" /> },
+          { path: "about", element: <Navigate replace to={path + "#about"} /> },
           { path: "beyond-work", element: <BeyondWorkPage /> },
           { path: "resume", element: <ResumePage /> },
           { path: "*", element: <NotFound /> },
         ],
-      },
+      })),
       { path: "photos", lazy: async () => ({ Component: (await import("./PhotoGallery")).default }) },
-      { path: "zh", lazy: async () => ({ Component: (await import("./PortfolioChinese")).default }) },
       { path: "blog", lazy: async () => ({ Component: (await import("./Blog")).default }) },
       { path: "vp", lazy: async () => ({ Component: (await import("./Apple")).default }) },
     ],
