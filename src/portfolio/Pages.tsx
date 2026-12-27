@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Github, Linkedin, M
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import ContactForm from "./ContactForm";
+import ProjectGrid from "./ProjectGrid";
 import { experience, projects, site, skillGroups, type Project, type ProjectLinks } from "./content";
 
 function Title({ children }: { children: ReactNode }) {
@@ -64,7 +65,6 @@ function Contact() {
       <div className="folio-wrap folio-contact-grid">
         <div>
           <h2 id="contact-title">Contact</h2>
-          <p>I’m looking for a 2027 internship in software, data, infrastructure, or GIS.</p>
           <div className="folio-social">
             <a className="folio-email" href={`mailto:${site.email}`}><Mail size={18} aria-hidden="true" /> {site.email}</a>
             <a href={site.linkedin} target="_blank" rel="noreferrer"><Linkedin size={18} aria-hidden="true" /> LinkedIn</a>
@@ -83,6 +83,7 @@ export function HomePage() {
       <section id="overview" tabIndex={-1} className="folio-wrap folio-hero" aria-labelledby="hero-name">
         <div className="folio-hero-copy">
           <h1 id="hero-name" tabIndex={-1}>Alex Liu</h1>
+          <p className="folio-incoming">Incoming GIS Software Development Intern at CAI <span>Starting June 2027</span></p>
           <p className="folio-lead">I’m Alex, a computer science student at the University of Florida, where I also study GIS. I’ve been editing OpenStreetMap since high school, and I still catch myself looking up new places on a map after a trip. At UF’s GeoPlan Center, I evaluate AI-generated intersection boundaries and build tools for reviewing crash reports.</p>
           <p className="folio-lead">I spent a summer in Kansas City setting up and repairing servers. That experience led me to build a small home lab of my own. I follow college football closely enough that I made a rankings site, and I like getting away from my desk to take photos or play badminton or pickleball.</p>
         </div>
@@ -97,8 +98,7 @@ export function HomePage() {
 
       <section id="projects" tabIndex={-1} className="folio-wrap folio-section" aria-labelledby="home-projects">
         <h2 id="home-projects">Projects</h2>
-        <div className="folio-feature-grid">{projects.slice(0, 3).map((project) => <ProjectCard project={project} key={project.slug} />)}</div>
-        <div className="folio-project-grid">{projects.slice(3).map((project) => <ProjectCard project={project} key={project.slug} />)}</div>
+        <ProjectGrid>{projects.map((project) => <ProjectCard project={project} key={project.slug} />)}</ProjectGrid>
       </section>
 
       <About />

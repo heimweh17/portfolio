@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import ProjectGrid from "./portfolio/ProjectGrid";
+import { projects, type ProjectLinks } from "./portfolio/content";
+import React, { useState, useEffect } from "react";
 import { contactEndpoint } from "./contactEndpoint";
 import {
   motion,
@@ -17,8 +19,6 @@ import {
   Code2,
   Briefcase,
   Phone,
-  ChevronDown,
-  ChevronUp,
   Terminal,
   Cpu,
   Award,
@@ -80,87 +80,6 @@ const SITE = {
 
 // --- 辅助组件 ---
 
-// 1. 复古网格背景 (固定深色样式)
-const RetroGrid = () => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let w = (canvas.width = window.innerWidth);
-    let h = (canvas.height = window.innerHeight);
-    let mouse = { x: 0, y: 0 };
-
-    const drawGrid = () => {
-      ctx.clearRect(0, 0, w, h);
-
-      // 深色模式网格颜色
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.1)";
-      ctx.lineWidth = 1;
-      const gridSize = 40;
-
-      for (let x = 0; x <= w; x += gridSize) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, h);
-        ctx.stroke();
-      }
-
-      for (let y = 0; y <= h; y += gridSize) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-        ctx.stroke();
-      }
-
-      // 鼠标光效
-      const gradient = ctx.createRadialGradient(
-        mouse.x,
-        mouse.y,
-        0,
-        mouse.x,
-        mouse.y,
-        300
-      );
-
-      gradient.addColorStop(0, "rgba(56, 189, 248, 0.15)");
-      gradient.addColorStop(1, "transparent");
-
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, w, h);
-
-      requestAnimationFrame(drawGrid);
-    };
-
-    const handleResize = () => {
-      w = canvas.width = window.innerWidth;
-      h = canvas.height = window.innerHeight;
-    };
-
-    const handleMouseMove = (e: MouseEvent) => {
-      mouse.x = e.clientX;
-      mouse.y = e.clientY;
-    };
-
-    window.addEventListener("resize", handleResize);
-    window.addEventListener("mousemove", handleMouseMove);
-    drawGrid();
-
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      window.removeEventListener("mousemove", handleMouseMove);
-    };
-  }, []);
-
-  return (
-    <canvas ref={canvasRef} className="fixed inset-0 z-0 pointer-events-none" />
-  );
-};
-
-// 2. 聚光灯卡片 (固定深色样式)
 interface CardProps {
   children: React.ReactNode;
   className?: string;
@@ -186,10 +105,18 @@ const SpotlightCard = ({ children, className = "", onClick }: CardProps) => {
   return (
     <div
       className={`group relative border overflow-hidden rounded-2xl transition-all duration-300
-        bg-slate-900/80 border-slate-800 
+        bg-white border-(--folio-line)
         [--spotlight-color:rgba(56,189,248,0.25)]
-        ${clickable ? "cursor-pointer hover:shadow-[0_0_30px_rgba(56,189,248,0.1)]" : ""} 
+        ${clickable ? "cursor-pointer hover:shadow-[0_0_30px_rgba(56,189,248,0.1)]" : ""}
         ${className}`}
+      role={clickable ? "button" : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onKeyDown={(event) => {
+        if (onClick && event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          onClick();
+        }
+      }}
       onMouseMove={handleMouseMove}
       onClick={onClick}
     >
@@ -318,27 +245,60 @@ const LEADERSHIPS = [
   },
 ];
 
-const PROJECTS = [
-  {
-    name: "Geography Dashboard",
-    flagship: true,
+const projectCopy: Record<string, { blurb: string; impact: string; categories: string[] }> = {
+  "saturday-lab": {
+    blurb: "把九个赛季的大学橄榄球比赛整理成每周排名，可以查球队走势，也可以模拟两队交手。",
+    impact: "根据对手强度调整攻防评分，按比赛时间回测预测，并自动发布最新排名。",
+    categories: ["Web 与数据"],
+  },
+  "geography-dashboard": {
     blurb: "交互式地理看板，从 OpenStreetMap 拉取实时数据，用地图对比不同城市的设施与格局。",
-    impact:
-      "支持搜索全球城市、切换图层，并在流畅的平移与筛选中浏览 1 万+ OSM 要素。",
-    tech: ["React", "Leaflet", "PostgreSQL", "FastAPI", "Vite", "TypeScript"],
-    links: {
-      demo: "https://thegeodashboard.vercel.app/",
-      code: "https://github.com/heimweh17/Geography-Dashboard",
-    },
-    screenshots: [
-      "/screenshots/geodashboard-map-2026.webp",
-      "/screenshots/geodashboard-compare-2026.webp",
-    ],
+    impact: "支持搜索全球城市、切换图层、上传空间数据和分析聚类与密度。",
     categories: ["地理与地图", "Web 与数据"],
   },
+  "home-lab-infrastructure": {
+    blurb: "用一台 Windows 电脑和一台 Debian 服务器搭建家庭实验室，统一管理文件、服务和监控。",
+    impact: "用 Ansible 管理配置，通过自托管的 GitHub Actions 运行器部署应用，并用故障测试验证告警和自动回滚。",
+    categories: ["系统与运维"],
+  },
+  "geo-info-desk": {
+    blurb: "一套美国公开数据地图集，可以探索县域人口变化、通勤、自然灾害和大学橄榄球。",
+    impact: "用 Python 整理不同机构的数据，在地图上查看地区排名、指标算法和数据来源。",
+    categories: ["地理与地图", "Web 与数据"],
+  },
+  "scamshield-hub": {
+    blurb: "通过邮件、短信和网页案例练习识别诈骗，答题后可以查看判断依据和个人进度。",
+    impact: "支持按难度筛选、复盘已答案例和小组排名，管理员可编辑案例和管理评论。",
+    categories: ["Web 与数据"],
+  },
+  swampguard: {
+    blurb: "结合受损照片、保单和收据，生成分项维修估价，帮助用户准备保险理赔材料。",
+    impact: "根据保单的免赔额和保障范围调整估价，并提供附法规依据的问答。",
+    categories: ["Web 与数据"],
+  },
+};
+
+const PROJECTS: {
+  name: string;
+  flagship?: boolean;
+  blurb: string;
+  impact?: string;
+  tech: string[];
+  links?: ProjectLinks;
+  screenshots?: string[];
+  categories: string[];
+}[] = [
+  ...projects.filter(({ slug }) => Object.hasOwn(projectCopy, slug)).map((project, index) => ({
+    ...projectCopy[project.slug],
+    name: project.name,
+    flagship: index < 3,
+    tech: project.stack,
+    links: project.links,
+    screenshots: project.screenshots,
+  })),
   {
     name: "UF Health SmartScribe",
-    flagship: true,
+    flagship: false,
     blurb: "将医患对话自动转成结构化 SOAP 病程记录的 AI 辅助书写工具。",
     impact:
       "支持实时转录与说话人分离，生成供人工审核和编辑的 SOAP 草稿；这是黑客松原型，未经临床验证。",
@@ -359,7 +319,7 @@ const PROJECTS = [
   },
   {
     name: "Grade Track",
-    flagship: true,
+    flagship: false,
     blurb: "读入课程成绩 CSV，生成分布、趋势与高风险学生段的可视化看板。",
     impact:
       "整套环境通过 Docker 一键启动，把原本散乱的原始数据快速变成交互图表与摘要。",
@@ -370,7 +330,7 @@ const PROJECTS = [
   },
   {
     name: "Ability Bridge",
-    flagship: true,
+    flagship: false,
     blurb: "通过头部姿态控制鼠标、嘴部莫尔斯码输入与面部表情点击的无障碍交互工具包。",
     impact:
       "通过头部姿态估计、平滑处理和手势防抖，探索用普通摄像头支持免手交互的原型方案。",
@@ -422,6 +382,7 @@ const PROJECTS = [
 const PROJECT_FILTERS = [
   "全部",
   "核心",
+  "系统与运维",
   "地理与地图",
   "健康与无障碍",
   "Web 与数据",
@@ -598,7 +559,7 @@ const SKILLS: SkillGroup[] = [
 ];
 
 const CONTACT = {
-  note: "开放 2027 年暑期实习机会，特别是与后端系统、数据、IT 或地理信息应用相关的岗位。也很乐意聊地图、基础设施、无障碍设计，或者你正在做的项目。",
+  note: "很乐意聊地图、基础设施、无障碍设计，或者你正在做的项目。",
 };
 
 // --- 主要组件 ---
@@ -614,14 +575,14 @@ const DetailModal = ({
     <AnimatePresence>
       {modal && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
         >
           <motion.div
-            className="max-w-xl w-full bg-slate-900 border border-slate-700 rounded-2xl p-6 shadow-2xl relative overflow-hidden"
+            className="max-w-xl w-full bg-white border border-(--folio-line) rounded-2xl p-6 shadow-2xl relative overflow-hidden"
             initial={{ scale: 0.9, y: 20, opacity: 0 }}
             animate={{ scale: 1, y: 0, opacity: 1 }}
             exit={{ scale: 0.9, y: 10, opacity: 0 }}
@@ -634,22 +595,22 @@ const DetailModal = ({
             <div className="flex items-start justify-between gap-4 mb-3 relative z-10">
               <div className="space-y-1">
                 {modal.eyebrow && (
-                  <div className="text-[10px] font-semibold tracking-[0.18em] text-sky-400 uppercase">
+                  <div className="text-[10px] font-semibold tracking-[0.18em] text-(--folio-accent) uppercase">
                     {modal.eyebrow}
                   </div>
                 )}
-                <h2 className="text-xl font-bold text-slate-50 tracking-tight">
+                <h2 className="text-xl font-bold text-(--folio-ink) tracking-tight">
                   {modal.title}
                 </h2>
                 {modal.subtitle && (
-                  <p className="text-xs text-slate-400 font-mono">
+                  <p className="text-xs text-(--folio-muted) font-mono">
                     {modal.subtitle}
                   </p>
                 )}
               </div>
               <button
                 onClick={onClose}
-                className="shrink-0 w-8 h-8 rounded-full border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-sky-300 hover:bg-slate-800 transition-all"
+                className="shrink-0 w-8 h-8 rounded-full border border-(--folio-line)/80 flex items-center justify-center text-(--folio-muted) hover:text-(--folio-accent) hover:bg-(--folio-tint) transition-all"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -660,7 +621,7 @@ const DetailModal = ({
                 {modal.tags.map((t) => (
                   <span
                     key={t}
-                    className="px-2.5 py-0.5 rounded-full bg-slate-800/50 border border-slate-700/50 text-[10px] font-medium text-slate-300"
+                    className="px-2.5 py-0.5 rounded-full bg-(--folio-tint)/50 border border-(--folio-line)/50 text-[10px] font-medium text-(--folio-muted)"
                   >
                     {t}
                   </span>
@@ -668,12 +629,12 @@ const DetailModal = ({
               </div>
             )}
 
-            <div className="mb-6 text-sm text-slate-300 space-y-3 relative z-10 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
+            <div className="mb-6 text-sm text-(--folio-muted) space-y-3 relative z-10 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
               {modal.body}
             </div>
 
             {modal.links && modal.links.length > 0 && (
-              <div className="flex flex-wrap gap-3 pt-4 border-t border-slate-800 relative z-10">
+              <div className="flex flex-wrap gap-3 pt-4 border-t border-(--folio-line) relative z-10">
                 {modal.links.map((l) => {
                   const Icon = l.icon;
                   return (
@@ -682,7 +643,7 @@ const DetailModal = ({
                       href={l.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-300 border border-sky-500/20 hover:bg-sky-500/20 transition-all"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-sky-500/10 text-(--folio-accent) border border-sky-500/20 hover:bg-sky-500/20 transition-all"
                     >
                       {Icon && <Icon className="w-3.5 h-3.5" />}
                       <span>{l.label}</span>
@@ -711,7 +672,7 @@ const Section = ({
 }) => (
   <section
     id={id}
-    className="scroll-mt-24 max-w-6xl mx-auto px-6 py-16 text-slate-100 relative z-10"
+    className="scroll-mt-24 max-w-6xl mx-auto px-6 py-16 text-(--folio-ink) relative z-10"
   >
     <motion.div
       initial={{ opacity: 0, y: 24 }}
@@ -720,9 +681,9 @@ const Section = ({
       transition={{ duration: 0.5 }}
     >
       <div className="flex items-center gap-3 mb-8">
-        <div className="inline-flex items-center gap-2 rounded-full bg-slate-900/80 px-4 py-1.5 border border-slate-700 shadow-sm shadow-[0_0_30px_rgba(56,189,248,0.15)]">
-          {Icon && <Icon className="w-4 h-4 text-sky-400" />}
-          <span className="text-[11px] font-bold tracking-[0.15em] text-slate-200 uppercase">
+        <div className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 border border-(--folio-line) shadow-sm shadow-[0_0_30px_rgba(56,189,248,0.15)]">
+          {Icon && <Icon className="w-4 h-4 text-(--folio-accent)" />}
+          <span className="text-[11px] font-bold tracking-[0.15em] text-(--folio-ink) uppercase">
             {title}
           </span>
         </div>
@@ -791,8 +752,8 @@ function MessageForm() {
   return (
     <SpotlightCard className="mt-8">
       <div className="mb-5">
-        <h3 className="text-sm font-bold text-slate-100 mb-1">留言给我</h3>
-        <p className="text-xs text-slate-400 leading-relaxed max-w-md">
+        <h3 className="text-sm font-bold text-(--folio-ink) mb-1">留言给我</h3>
+        <p className="text-xs text-(--folio-muted) leading-relaxed max-w-md">
           可以随便写：项目、实习、地图、生活碎片，或者你想跟我分享的任何事情。
         </p>
       </div>
@@ -800,7 +761,7 @@ function MessageForm() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-[11px] font-medium text-slate-300 mb-1.5">
+            <label className="block text-[11px] font-medium text-(--folio-muted) mb-1.5">
               昵称（可选）
             </label>
             <input
@@ -808,12 +769,12 @@ function MessageForm() {
               name="name"
               value={formData.name}
               onChange={handleChange}
-              className="w-full rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-colors"
+              className="w-full rounded-lg bg-(--folio-paper)/80 border border-slate-500 px-3 py-2 text-xs text-(--folio-ink) placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-colors"
               placeholder="我应该怎么称呼你？"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-slate-300 mb-1.5">
+            <label className="block text-[11px] font-medium text-(--folio-muted) mb-1.5">
               邮箱（可选，如果希望我回信）
             </label>
             <input
@@ -821,21 +782,21 @@ function MessageForm() {
               name="email"
               value={formData.email}
               onChange={handleChange}
-              className="w-full rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-colors"
+              className="w-full rounded-lg bg-(--folio-paper)/80 border border-slate-500 px-3 py-2 text-xs text-(--folio-ink) placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-colors"
               placeholder="you@example.com"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium text-slate-300 mb-1.5">
-            留言内容 <span className="text-sky-400">*</span>
+          <label className="block text-[11px] font-medium text-(--folio-muted) mb-1.5">
+            留言内容 <span className="text-(--folio-accent)">*</span>
           </label>
           <textarea
             name="message"
             value={formData.message}
             onChange={handleChange}
-            className="w-full min-h-[120px] rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 resize-vertical transition-colors"
+            className="w-full min-h-[120px] rounded-lg bg-(--folio-paper)/80 border border-slate-500 px-3 py-2 text-xs text-(--folio-ink) placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 resize-vertical transition-colors"
             placeholder="想跟我说些什么……"
           />
         </div>
@@ -844,7 +805,7 @@ function MessageForm() {
           <motion.button
             type="submit"
             disabled={status === "submitting"}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-sky-500 text-slate-950 text-[11px] font-bold tracking-wide hover:bg-sky-400 disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-[0_0_20px_rgba(56,189,248,0.4)]"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-(--folio-accent) text-white text-[11px] font-bold tracking-wide hover:bg-(--folio-accent-hover) disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-[0_0_20px_rgba(56,189,248,0.4)]"
             whileHover={status !== "submitting" ? { y: -1, scale: 1.02 } : {}}
             whileTap={status !== "submitting" ? { scale: 0.97 } : {}}
           >
@@ -856,7 +817,7 @@ function MessageForm() {
           <motion.div
             initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-[11px] text-emerald-400 mt-2 font-medium"
+            className="text-[11px] text-emerald-800 mt-2 font-medium"
           >
             谢谢！你的留言已经发送成功。
           </motion.div>
@@ -865,7 +826,7 @@ function MessageForm() {
           <motion.div
             initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-[11px] text-rose-400 mt-2 font-medium"
+            className="text-[11px] text-rose-800 mt-2 font-medium"
           >
             ⚠ {error}
           </motion.div>
@@ -898,7 +859,6 @@ export default function PortfolioChinese() {
       : null
   );
 
-  const [showExpandedProjects, setShowExpandedProjects] = useState(false);
   const [projectFilter, setProjectFilter] = useState<string>("全部");
   const [activeSection, setActiveSection] = useState<string>("about");
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -914,11 +874,6 @@ export default function PortfolioChinese() {
     "hobbies",
     "contact",
   ];
-
-  // 强制深色模式：组件加载时给 html 加 dark 类
-  useEffect(() => {
-    document.documentElement.classList.add("dark");
-  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -968,14 +923,6 @@ export default function PortfolioChinese() {
     return p.categories?.includes(projectFilter);
   });
 
-  useEffect(() => {
-    setShowExpandedProjects(false);
-  }, [projectFilter]);
-
-  const visibleProjects = showExpandedProjects
-    ? filteredProjects
-    : filteredProjects.slice(0, 3);
-
   const handleCopy = (value: string, field: "email" | "phone") => {
     if (
       typeof navigator !== "undefined" &&
@@ -999,23 +946,20 @@ export default function PortfolioChinese() {
   };
 
   return (
-    // 外层强制 dark 类，确保万无一失
-    <div className="dark">
-      <div className="font-sans antialiased min-h-screen bg-slate-950 text-slate-100 selection:bg-sky-500/30 selection:text-sky-200 transition-colors duration-300 relative">
-        {/* 背景网格 */}
-        <RetroGrid />
+    <div className="folio-zh" lang="zh-CN">
+      <div className="antialiased min-h-screen bg-(--folio-paper) text-(--folio-ink) relative">
 
         {/* 顶部导航 */}
         <motion.header
           initial={{ y: -16, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="sticky top-0 z-40 bg-slate-950/80 backdrop-blur-xl border-b border-slate-800/80 relative"
+          className="sticky top-0 z-40 bg-(--folio-paper)/80 backdrop-blur-xl border-b border-(--folio-line)/80 relative"
         >
           <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <motion.a
                 href="#home"
-                className="flex items-center gap-2 font-bold text-xs tracking-wider text-slate-100 uppercase"
+                className="flex items-center gap-2 font-bold text-xs tracking-wider text-(--folio-ink) uppercase"
                 whileHover={{ scale: 1.05 }}
               >
                 <span className="hidden sm:inline">刘昊洲</span>
@@ -1023,7 +967,7 @@ export default function PortfolioChinese() {
               </motion.a>
             </div>
 
-            <nav className="hidden md:flex items-center gap-6 text-[11px] font-medium text-slate-300">
+            <nav className="hidden md:flex items-center gap-6 text-[11px] font-medium text-(--folio-muted)">
               {NAV_ITEMS.map(({ id, label }) => {
                 const isActive = activeSection === id;
                 return (
@@ -1032,8 +976,8 @@ export default function PortfolioChinese() {
                     href={`#${id}`}
                     className={`relative transition-colors ${
                       isActive
-                        ? "text-sky-300"
-                        : "text-slate-400 hover:text-sky-200"
+                        ? "text-(--folio-accent)"
+                        : "text-(--folio-muted) hover:text-(--folio-accent)"
                     }`}
                     whileHover={{ y: -1 }}
                   >
@@ -1051,7 +995,7 @@ export default function PortfolioChinese() {
             <div className="flex items-center gap-3">
               <motion.a
                 href="/"
-                className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-sky-300 font-medium"
+                className="inline-flex items-center gap-1.5 text-[11px] text-(--folio-muted) hover:text-(--folio-accent) font-medium"
                 whileHover={{ scale: 1.05 }}
                 title="Switch to English"
               >
@@ -1068,7 +1012,7 @@ export default function PortfolioChinese() {
               </motion.a>
             </div>
           </div>
-          <div className="absolute bottom-0 left-0 w-full h-[1px] bg-slate-800/50 overflow-hidden">
+          <div className="absolute bottom-0 left-0 w-full h-[1px] bg-(--folio-tint)/50 overflow-hidden">
             <motion.div
               className="h-full bg-sky-500 shadow-[0_0_10px_rgba(56,189,248,0.8)]"
               style={{ scaleX: scrollProgress, transformOrigin: "0% 50%" }}
@@ -1089,29 +1033,17 @@ export default function PortfolioChinese() {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.6 }}
               >
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.1 }}
-                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm"
-                >
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                  </span>
-                  开放 2027 暑期实习申请
-                </motion.div>
-
                 <motion.h1
-                  className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight text-white"
+                  className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight text-(--folio-ink)"
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.15 }}
                 >
                   {SITE.headline}
                 </motion.h1>
+                <p className="folio-incoming">即将加入 CAI，担任 GIS 软件开发实习生<span>2027 年 6 月入职</span></p>
 
-                <p className="text-base font-medium text-sky-300/90 tracking-wide uppercase">
+                <p className="text-base font-medium text-(--folio-accent)/90 tracking-wide uppercase">
                   {SITE.tagline}
                 </p>
 
@@ -1119,18 +1051,18 @@ export default function PortfolioChinese() {
                   href={SITE.links.map}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-xs text-slate-400 mt-2 hover:text-sky-300 transition-colors group cursor-pointer"
+                  className="inline-flex items-center gap-2 text-xs text-(--folio-muted) mt-2 hover:text-(--folio-accent) transition-colors group cursor-pointer"
                 >
-                  <MapPin className="w-4 h-4 text-slate-500 group-hover:text-sky-500 transition-colors" />
+                  <MapPin className="w-4 h-4 text-(--folio-muted) group-hover:text-(--folio-accent) transition-colors" />
                   <span>{SITE.location}</span>
-                  <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-mono text-slate-400 ml-1">
+                  <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-mono text-(--folio-muted) ml-1">
                     ({SITE.latlong})
                   </span>
                 </a>
 
-                <div className="text-sm md:text-base text-slate-300 leading-relaxed max-w-xl">
+                <div className="text-sm md:text-base text-(--folio-muted) leading-relaxed max-w-xl">
                   <p>
-                    我在学计算机科学，比较关注算法、数据结构，以及怎样把数据做成“看得见、点得动”的东西。最近做的项目主要围绕地理可视化、医疗工具以及和无障碍相关的交互界面。
+                    我在学计算机科学，比较关注算法、数据结构，以及怎样把数据做成“看得见、点得动”的东西。最近我在做美国地理数据地图集、大学橄榄球排名，也用两台闲置电脑搭了一个家庭实验室。
                   </p>
                 </div>
 
@@ -1158,7 +1090,7 @@ export default function PortfolioChinese() {
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-slate-700 bg-slate-900/50 text-[11px] text-slate-200 hover:text-sky-300 hover:bg-slate-900 transition-all cursor-pointer"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-(--folio-line) bg-white text-[11px] text-(--folio-ink) hover:text-(--folio-accent) hover:bg-white transition-all cursor-pointer"
                       whileHover={{ y: -3 }}
                       whileTap={{ scale: 0.98 }}
                     >
@@ -1180,13 +1112,13 @@ export default function PortfolioChinese() {
                   transition={{ type: "spring", stiffness: 300, damping: 20 }}
                 >
                   <motion.div
-                    className="absolute -inset-1 rounded-3xl bg-gradient-to-tr from-sky-400/60 via-indigo-400/50 to-emerald-400/50 blur-2xl opacity-60 group-hover:opacity-100 transition-opacity duration-500"
+                    className="absolute -inset-1 rounded-3xl bg-gradient-to-tr from-sky-400/60 via-indigo-400/50 to-sky-300/50 blur-2xl opacity-60 group-hover:opacity-100 transition-opacity duration-500"
                     aria-hidden="true"
                   />
                   <img
                     src="/me.jpg"
                     alt="Alex Liu"
-                    className="relative w-full object-cover rounded-3xl border border-slate-700/50 shadow-2xl"
+                    className="relative w-full object-cover rounded-3xl border border-(--folio-line)/50 shadow-2xl"
                     loading="lazy"
                   />
                   <div className="absolute inset-0 rounded-3xl bg-gradient-to-tr from-white/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
@@ -1194,7 +1126,7 @@ export default function PortfolioChinese() {
 
                 <motion.a
                   href={SITE.links.blog}
-                  className="group flex items-center justify-center gap-2 w-full px-6 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-bold text-sm shadow-lg shadow-sky-500/20 hover:shadow-sky-500/40 transition-all"
+                  className="group flex items-center justify-center gap-2 w-full px-6 py-3 rounded-xl bg-gradient-to-r from-sky-800 to-blue-800 text-white font-bold text-sm shadow-lg shadow-sky-500/20 hover:shadow-sky-500/40 transition-all"
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                 >
@@ -1210,30 +1142,30 @@ export default function PortfolioChinese() {
         <Section id="about" title="个人简介" icon={Briefcase}>
           <div className="grid lg:grid-cols-3 gap-8">
             <SpotlightCard className="lg:col-span-2">
-              <h3 className="text-xs font-bold text-slate-200 mb-4 uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-xs font-bold text-(--folio-ink) mb-4 uppercase tracking-wider flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
                 关于我
               </h3>
-              <div className="text-sm text-slate-300 leading-relaxed mb-6 space-y-4">
+              <div className="text-sm text-(--folio-muted) leading-relaxed mb-6 space-y-4">
                 <p>{ABOUT.blurb}</p>
               </div>
               <ul className="space-y-3 mb-4">
                 {ABOUT.highlights.map((h, i) => (
                   <motion.li
                     key={i}
-                    className="flex gap-3 text-sm text-slate-200"
+                    className="flex gap-3 text-sm text-(--folio-ink)"
                     initial={{ opacity: 0, x: -10 }}
                     whileInView={{ opacity: 1, x: 0 }}
                     viewport={{ once: true }}
                     transition={{ delay: i * 0.1 }}
                   >
-                    <Code2 className="shrink-0 w-4 h-4 text-sky-400 mt-0.5" />
+                    <Code2 className="shrink-0 w-4 h-4 text-(--folio-accent) mt-0.5" />
                     <span>{h}</span>
                   </motion.li>
                 ))}
               </ul>
 
-              <div className="mt-6 border-t border-slate-800 pt-4">
+              <div className="mt-6 border-t border-(--folio-line) pt-4">
                 <div className="flex flex-wrap gap-2">
                   {[
                     "算法与数据结构",
@@ -1244,7 +1176,7 @@ export default function PortfolioChinese() {
                     <motion.span
                       key={t}
                       whileHover={{ scale: 1.05 }}
-                      className="px-3 py-1 rounded-full bg-slate-900 text-[10px] font-medium border border-slate-800 text-slate-300 hover:border-sky-500/50 hover:text-sky-300 transition-colors cursor-default"
+                      className="px-3 py-1 rounded-full bg-white text-[10px] font-medium border border-(--folio-line) text-(--folio-muted) hover:border-sky-500/50 hover:text-(--folio-accent) transition-colors cursor-default"
                     >
                       {t}
                     </motion.span>
@@ -1255,8 +1187,8 @@ export default function PortfolioChinese() {
 
             <SpotlightCard>
               <div className="flex items-center gap-2 mb-4">
-                <Calendar className="w-4 h-4 text-sky-400" />
-                <h3 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
+                <Calendar className="w-4 h-4 text-(--folio-accent)" />
+                <h3 className="text-xs font-bold text-(--folio-ink) uppercase tracking-wider">
                   教育背景
                 </h3>
               </div>
@@ -1274,19 +1206,19 @@ export default function PortfolioChinese() {
                       </div>
                     )}
                     <div className="flex-1">
-                      <h4 className="font-bold text-xs text-slate-100 mb-0.5">
+                      <h4 className="font-bold text-xs text-(--folio-ink) mb-0.5">
                         {edu.school}
                       </h4>
                       {edu.degree && (
-                        <p className="text-[11px] text-sky-200/90 mb-1 font-medium">
+                        <p className="text-[11px] text-(--folio-accent)/90 mb-1 font-medium">
                           {edu.degree}
                         </p>
                       )}
-                      <p className="text-[10px] text-slate-400 mb-1">
+                      <p className="text-[10px] text-(--folio-muted) mb-1">
                         {edu.period}
                       </p>
                       {edu.honors && (
-                        <p className="text-[10px] text-emerald-400 font-medium">
+                        <p className="text-[10px] text-emerald-800 font-medium">
                           {edu.honors}
                         </p>
                       )}
@@ -1299,7 +1231,7 @@ export default function PortfolioChinese() {
         </Section>
 
         <Section id="projects" title="项目精选" icon={Code2}>
-          <p className="text-sm text-slate-400 mb-6 max-w-3xl">
+          <p className="text-sm text-(--folio-muted) mb-6 max-w-3xl">
             这里是几段比较代表性的项目，体现了我喜欢的工作方式：把算法与数据结构和可视化、空间思维，以及真实用户的需求结合在一起。
           </p>
 
@@ -1313,8 +1245,8 @@ export default function PortfolioChinese() {
                   onClick={() => setProjectFilter(filter)}
                   className={`px-4 py-1.5 rounded-full text-[11px] font-medium border transition-all ${
                     isActive
-                      ? "bg-slate-950 border-sky-400 shadow-md text-white"
-                      : "bg-slate-950/50 border-slate-700 text-slate-300 hover:border-sky-600 hover:text-sky-200"
+                      ? "bg-(--folio-accent) border-transparent shadow-sm text-white"
+                      : "bg-(--folio-paper)/50 border-(--folio-line) text-(--folio-muted) hover:border-sky-600 hover:text-(--folio-accent)"
                   }`}
                   whileHover={{ y: -2 }}
                   whileTap={{ scale: 0.97 }}
@@ -1325,14 +1257,14 @@ export default function PortfolioChinese() {
             })}
           </div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {visibleProjects.map((p, i) => (
+          <ProjectGrid chinese key={projectFilter}>
+            {filteredProjects.map((p, i) => (
               <motion.div
                 key={p.name}
                 initial={{ opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ delay: i * 0.1, duration: 0.5 }}
+                transition={{ delay: (i % 3) * 0.06, duration: 0.35 }}
               >
                 <SpotlightCard
                   className="h-full flex flex-col group"
@@ -1345,17 +1277,17 @@ export default function PortfolioChinese() {
                       body: (
                         <div className="space-y-5">
                           <div className="space-y-2">
-                            <p className="text-slate-300 leading-relaxed">
+                            <p className="text-(--folio-muted) leading-relaxed">
                               {p.blurb}
                             </p>
                           </div>
 
                           {p.impact && (
-                            <div className="bg-slate-900/50 rounded-xl p-4 border border-slate-800">
-                              <h4 className="text-xs font-bold text-sky-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <div className="bg-white rounded-xl p-4 border border-(--folio-line)">
+                              <h4 className="text-xs font-bold text-(--folio-accent) uppercase tracking-wider mb-3 flex items-center gap-2">
                                 <Zap className="w-3.5 h-3.5" /> 项目效果 & 亮点
                               </h4>
-                              <p className="text-xs text-slate-200 leading-relaxed">
+                              <p className="text-xs text-(--folio-ink) leading-relaxed">
                                 {p.impact}
                               </p>
                             </div>
@@ -1363,7 +1295,7 @@ export default function PortfolioChinese() {
 
                           {p.screenshots && p.screenshots.length > 0 && (
                             <div className="space-y-2">
-                              <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                              <div className="text-[10px] font-bold text-(--folio-muted) uppercase tracking-wider">
                                 截图预览
                               </div>
                               <div className="grid grid-cols-2 gap-2">
@@ -1372,7 +1304,7 @@ export default function PortfolioChinese() {
                                     key={src}
                                     src={src}
                                     alt={`${p.name} screenshot`}
-                                    className="w-full h-24 object-cover rounded-lg border border-slate-800 bg-slate-900"
+                                    className="w-full h-24 object-cover rounded-lg border border-(--folio-line) bg-white"
                                     loading="lazy"
                                   />
                                 ))}
@@ -1398,8 +1330,7 @@ export default function PortfolioChinese() {
                 >
                   <div className="relative flex-1 flex flex-col">
                     {p.screenshots && p.screenshots.length > 0 && (
-                      <div className="mb-4 rounded-xl overflow-hidden border border-slate-800 bg-slate-950 relative">
-                        <div className="absolute inset-0 bg-slate-900/10 group-hover:bg-transparent transition-colors z-10" />
+                      <div className="mb-4 rounded-xl overflow-hidden border border-(--folio-line) bg-(--folio-paper) relative">
                         <motion.img
                           src={p.screenshots[0]}
                           alt={`${p.name} preview`}
@@ -1412,17 +1343,17 @@ export default function PortfolioChinese() {
                     )}
 
                     <div className="flex items-center justify-between mb-2">
-                      <h3 className="text-base font-bold text-white group-hover:text-sky-300 transition-colors">
+                      <h3 className="text-base font-bold text-(--folio-ink) group-hover:text-(--folio-accent) transition-colors">
                         {p.name}
                       </h3>
                       {p.flagship && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[10px] font-bold text-amber-300">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[10px] font-bold text-amber-800">
                           核心
                         </span>
                       )}
                     </div>
 
-                    <p className="text-xs text-slate-400 mb-4 leading-relaxed line-clamp-3">
+                    <p className="text-xs text-(--folio-muted) mb-4 leading-relaxed line-clamp-3">
                       {p.blurb}
                     </p>
 
@@ -1430,27 +1361,27 @@ export default function PortfolioChinese() {
                       {p.tech.slice(0, 4).map((t) => (
                         <span
                           key={t}
-                          className="text-[10px] px-2 py-1 bg-slate-900 text-slate-300 font-mono rounded border border-slate-800"
+                          className="text-[10px] px-2 py-1 bg-white text-(--folio-muted) font-mono rounded border border-(--folio-line)"
                         >
                           {t}
                         </span>
                       ))}
                       {p.tech.length > 4 && (
-                        <span className="text-[10px] px-1.5 py-1 text-slate-500 font-mono">
+                        <span className="text-[10px] px-1.5 py-1 text-(--folio-muted) font-mono">
                           +{p.tech.length - 4}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="relative flex gap-4 pt-4 mt-4 border-t border-slate-800/60">
+                  <div className="relative flex gap-4 pt-4 mt-4 border-t border-(--folio-line)/60">
                     {p.links?.code && (
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 group-hover:text-white transition-colors">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-(--folio-muted) group-hover:text-(--folio-ink) transition-colors">
                         <Code2 className="w-3.5 h-3.5" /> 源码
                       </div>
                     )}
                     {p.links?.demo && (
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-400 group-hover:text-sky-300 transition-colors">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-(--folio-accent) group-hover:text-(--folio-accent) transition-colors">
                         <ExternalLink className="w-3.5 h-3.5" /> 演示
                       </div>
                     )}
@@ -1458,28 +1389,7 @@ export default function PortfolioChinese() {
                 </SpotlightCard>
               </motion.div>
             ))}
-          </div>
-
-          {filteredProjects.length > 3 && (
-            <div className="mt-10 flex justify-center">
-              <motion.button
-                onClick={() => setShowExpandedProjects(!showExpandedProjects)}
-                className="inline-flex items-center gap-2 px-6 py-2 border border-slate-700 rounded-full bg-slate-900/50 text-xs font-semibold text-slate-300 hover:border-sky-400 hover:text-white transition-all shadow-sm"
-                whileHover={{ y: -2 }}
-                whileTap={{ scale: 0.98 }}
-              >
-                {showExpandedProjects ? (
-                  <>
-                    <ChevronUp className="w-4 h-4" /> 收起
-                  </>
-                ) : (
-                  <>
-                    <ChevronDown className="w-4 h-4" /> 查看更多项目
-                  </>
-                )}
-              </motion.button>
-            </div>
-          )}
+          </ProjectGrid>
         </Section>
 
         <Section
@@ -1490,7 +1400,7 @@ export default function PortfolioChinese() {
           <div className="space-y-12">
             {/* Work Experience */}
             <div>
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-6 flex items-center gap-2">
+              <h3 className="text-xs font-bold text-(--folio-muted) uppercase tracking-wider mb-6 flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
                 工作经历
               </h3>
@@ -1511,13 +1421,13 @@ export default function PortfolioChinese() {
                           eyebrow: `经历 · ${x.period}`,
                           body: (
                             <div className="space-y-4">
-                              <p className="text-slate-300">
+                              <p className="text-(--folio-muted)">
                                 在{" "}
-                                <span className="font-bold text-white">
+                                <span className="font-bold text-(--folio-ink)">
                                   {x.org}
                                 </span>
                                 ，我担任{" "}
-                                <span className="font-bold text-white">
+                                <span className="font-bold text-(--folio-ink)">
                                   {x.role}
                                 </span>
                                 。
@@ -1526,7 +1436,7 @@ export default function PortfolioChinese() {
                                 {x.bullets.map((b) => (
                                   <li
                                     key={b}
-                                    className="flex gap-3 text-xs text-slate-300 leading-relaxed"
+                                    className="flex gap-3 text-xs text-(--folio-muted) leading-relaxed"
                                   >
                                     <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-sky-400" />
                                     <span>{b}</span>
@@ -1549,7 +1459,7 @@ export default function PortfolioChinese() {
                     >
                       <div className="flex items-start gap-4">
                         {x.logo && (
-                          <div className="shrink-0 w-12 h-12 bg-white rounded-lg overflow-hidden p-0.5 border border-slate-700">
+                          <div className="shrink-0 w-12 h-12 bg-white rounded-lg overflow-hidden p-0.5 border border-(--folio-line)">
                             <img
                               src={x.logo}
                               alt={x.org}
@@ -1560,17 +1470,17 @@ export default function PortfolioChinese() {
                         )}
                         <div className="flex-1">
                           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-baseline mb-1">
-                            <h4 className="font-bold text-sm text-white group-hover:text-sky-300 transition-colors">
+                            <h4 className="font-bold text-sm text-(--folio-ink) group-hover:text-(--folio-accent) transition-colors">
                               {x.role}
                             </h4>
-                            <span className="text-[10px] font-mono text-slate-500">
+                            <span className="text-[10px] font-mono text-(--folio-muted)">
                               {x.period}
                             </span>
                           </div>
-                          <div className="text-xs font-medium text-sky-400 mb-2">
+                          <div className="text-xs font-medium text-(--folio-accent) mb-2">
                             {x.org}
                           </div>
-                          <p className="text-xs text-slate-400 leading-relaxed line-clamp-2">
+                          <p className="text-xs text-(--folio-muted) leading-relaxed line-clamp-2">
                             {x.bullets[0]}
                           </p>
                         </div>
@@ -1583,7 +1493,7 @@ export default function PortfolioChinese() {
 
             {/* Volunteer */}
             <div>
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-6 flex items-center gap-2">
+              <h3 className="text-xs font-bold text-(--folio-muted) uppercase tracking-wider mb-6 flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 志愿服务
               </h3>
@@ -1608,7 +1518,7 @@ export default function PortfolioChinese() {
                                 {x.bullets.map((b) => (
                                   <li
                                     key={b}
-                                    className="flex gap-3 text-xs text-slate-300"
+                                    className="flex gap-3 text-xs text-(--folio-muted)"
                                   >
                                     <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-400" />
                                     <span>{b}</span>
@@ -1637,14 +1547,14 @@ export default function PortfolioChinese() {
                             alt=""
                           />
                         )}
-                        <h4 className="font-bold text-xs text-white">
+                        <h4 className="font-bold text-xs text-(--folio-ink)">
                           {x.org}
                         </h4>
                       </div>
-                      <div className="text-[11px] text-emerald-400 font-medium mb-1">
+                      <div className="text-[11px] text-emerald-800 font-medium mb-1">
                         {x.role}
                       </div>
-                      <div className="text-[10px] text-slate-500 mb-2">
+                      <div className="text-[10px] text-(--folio-muted) mb-2">
                         {x.period}
                       </div>
                     </SpotlightCard>
@@ -1655,7 +1565,7 @@ export default function PortfolioChinese() {
 
             {/* Leadership */}
             <div>
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-6 flex items-center gap-2">
+              <h3 className="text-xs font-bold text-(--folio-muted) uppercase tracking-wider mb-6 flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
                 社团与领导力
               </h3>
@@ -1680,7 +1590,7 @@ export default function PortfolioChinese() {
                                 {x.bullets.map((b) => (
                                   <li
                                     key={b}
-                                    className="flex gap-3 text-xs text-slate-300"
+                                    className="flex gap-3 text-xs text-(--folio-muted)"
                                   >
                                     <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-indigo-400" />
                                     <span>{b}</span>
@@ -1709,14 +1619,14 @@ export default function PortfolioChinese() {
                             alt=""
                           />
                         )}
-                        <h4 className="font-bold text-xs text-white">
+                        <h4 className="font-bold text-xs text-(--folio-ink)">
                           {x.org}
                         </h4>
                       </div>
-                      <div className="text-[11px] text-indigo-400 font-medium mb-1">
+                      <div className="text-[11px] text-indigo-800 font-medium mb-1">
                         {x.role}
                       </div>
-                      <div className="text-[10px] text-slate-500 mb-2">
+                      <div className="text-[10px] text-(--folio-muted) mb-2">
                         {x.period}
                       </div>
                     </SpotlightCard>
@@ -1738,10 +1648,10 @@ export default function PortfolioChinese() {
                   viewport={{ once: true }}
                   transition={{ delay: i * 0.1 }}
                 >
-                  <SpotlightCard className="bg-slate-900/40 border-slate-800">
+                  <SpotlightCard className="bg-white border-(--folio-line)">
                     <div className="flex items-center gap-3 mb-4">
-                      <g.icon className="w-4 h-4 text-sky-400" />
-                      <h3 className="font-bold text-xs text-slate-200 uppercase tracking-wide">
+                      <g.icon className="w-4 h-4 text-(--folio-accent)" />
+                      <h3 className="font-bold text-xs text-(--folio-ink) uppercase tracking-wide">
                         {g.group}
                       </h3>
                     </div>
@@ -1763,8 +1673,8 @@ export default function PortfolioChinese() {
                             }
                             className={`px-3 py-1.5 rounded-lg text-[11px] font-mono border transition-all ${
                               isActive
-                                ? "bg-sky-500 text-slate-950 border-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.4)]"
-                                : "bg-slate-950 border-slate-700 text-slate-400 hover:border-sky-500/50 hover:text-slate-200"
+                                ? "bg-(--folio-accent) text-white border-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.4)]"
+                                : "bg-(--folio-paper) border-(--folio-line) text-(--folio-muted) hover:border-sky-500/50 hover:text-(--folio-ink)"
                             }`}
                             whileHover={{ scale: 1.05 }}
                             whileTap={{ scale: 0.95 }}
@@ -1788,24 +1698,24 @@ export default function PortfolioChinese() {
                   exit={{ opacity: 0, y: -10 }}
                   transition={{ duration: 0.2 }}
                 >
-                  <SpotlightCard className="bg-gradient-to-br from-slate-900 to-slate-950 border-slate-700 min-h-[180px] flex flex-col justify-center">
+                  <SpotlightCard className="bg-gradient-to-br from-white to-sky-50 border-(--folio-line) min-h-[180px] flex flex-col justify-center">
                     {activeSkill ? (
                       <div className="space-y-3">
-                        <div className="text-[10px] font-bold tracking-widest text-sky-500 uppercase">
+                        <div className="text-[10px] font-bold tracking-widest text-(--folio-accent) uppercase">
                           {activeSkill.group}
                         </div>
-                        <h3 className="text-xl font-bold text-white">
+                        <h3 className="text-xl font-bold text-(--folio-ink)">
                           {activeSkill.item.name}
                         </h3>
-                        <p className="text-xs text-slate-300 leading-relaxed">
+                        <p className="text-xs text-(--folio-muted) leading-relaxed">
                           {activeSkill.item.blurb}
                         </p>
                         {activeSkill.item.usedIn && (
-                          <div className="pt-3 mt-3 border-t border-slate-800">
-                            <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
+                          <div className="pt-3 mt-3 border-t border-(--folio-line)">
+                            <span className="text-[10px] font-bold text-(--folio-muted) uppercase block mb-1">
                               主要应用:
                             </span>
-                            <p className="text-[11px] text-sky-200">
+                            <p className="text-[11px] text-(--folio-accent)">
                               {activeSkill.item.usedIn}
                             </p>
                           </div>
@@ -1814,7 +1724,7 @@ export default function PortfolioChinese() {
                     ) : (
                       <div className="text-center space-y-2 opacity-50">
                         <Cpu className="w-8 h-8 mx-auto text-slate-600" />
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-(--folio-muted)">
                           把鼠标移到技能上查看详情
                         </p>
                       </div>
@@ -1827,7 +1737,7 @@ export default function PortfolioChinese() {
         </Section>
 
         <Section id="hobbies" title="代码之外" icon={Award}>
-          <p className="text-sm text-slate-400 mb-6">
+          <p className="text-sm text-(--folio-muted) mb-6">
             不在调 bug 或优化算法的时候，我通常在做这些。
           </p>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -1840,7 +1750,7 @@ export default function PortfolioChinese() {
                 transition={{ delay: i * 0.1 }}
               >
                 <SpotlightCard
-                  className="h-full flex flex-col items-center text-center gap-3 hover:bg-slate-900/80"
+                  className="h-full flex flex-col items-center text-center gap-3 hover:bg-white"
                   onClick={() =>
                     setModal({
                       title: hobby.name,
@@ -1848,9 +1758,9 @@ export default function PortfolioChinese() {
                       eyebrow: "个人生活",
                       body: (
                         <div className="space-y-3">
-                          <p className="text-slate-300">{hobby.blurb}</p>
+                          <p className="text-(--folio-muted)">{hobby.blurb}</p>
                           {hobby.details && (
-                            <ul className="list-disc list-inside space-y-1 text-slate-400 text-xs text-left">
+                            <ul className="list-disc list-inside space-y-1 text-(--folio-muted) text-xs text-left">
                               {hobby.details.map((d) => (
                                 <li key={d}>{d}</li>
                               ))}
@@ -1863,10 +1773,10 @@ export default function PortfolioChinese() {
                 >
                   <div className="text-4xl mb-2">{hobby.emoji}</div>
                   <div>
-                    <h3 className="text-sm font-bold text-white mb-1">
+                    <h3 className="text-sm font-bold text-(--folio-ink) mb-1">
                       {hobby.name}
                     </h3>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                    <p className="text-[11px] text-(--folio-muted) leading-relaxed">
                       {hobby.blurb}
                     </p>
                   </div>
@@ -1883,7 +1793,7 @@ export default function PortfolioChinese() {
             whileHover={{ scale: 1.01 }}
             whileTap={{ scale: 0.99 }}
           >
-            <div className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-sky-600 to-indigo-700 p-8 shadow-2xl border border-sky-400/30 group">
+            <div className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-sky-800 to-blue-900 p-8 shadow-2xl border border-sky-400/30 group">
               <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10" />
               <div className="relative z-10 flex items-center justify-between gap-6">
                 <div>
@@ -1906,10 +1816,10 @@ export default function PortfolioChinese() {
           <div className="grid md:grid-cols-2 gap-8">
             <div className="space-y-6">
               <div>
-                <h3 className="text-2xl font-bold text-white mb-4">
+                <h3 className="text-2xl font-bold text-(--folio-ink) mb-4">
                   保持联系
                 </h3>
-                <p className="text-sm text-slate-300 leading-relaxed">
+                <p className="text-sm text-(--folio-muted) leading-relaxed">
                   {CONTACT.note}
                 </p>
               </div>
@@ -1918,21 +1828,21 @@ export default function PortfolioChinese() {
                 <button
                   type="button"
                   onClick={() => handleCopy(SITE.links.email, "email")}
-                  className="flex items-center gap-4 p-3 rounded-xl bg-slate-900/50 border border-slate-800 hover:border-sky-500/50 hover:bg-slate-900 transition-all group text-left shadow-sm"
+                  className="flex items-center gap-4 p-3 rounded-xl bg-white border border-(--folio-line) hover:border-sky-500/50 hover:bg-white transition-all group text-left shadow-sm"
                 >
-                  <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center group-hover:bg-sky-500/20 group-hover:text-sky-400 transition-colors">
-                    <Mail className="w-5 h-5 text-slate-400" />
+                  <div className="w-10 h-10 rounded-full bg-(--folio-tint) flex items-center justify-center group-hover:bg-sky-500/20 group-hover:text-(--folio-accent) transition-colors">
+                    <Mail className="w-5 h-5 text-(--folio-muted)" />
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                    <div className="text-[10px] font-bold text-(--folio-muted) uppercase tracking-wider">
                       邮箱
                     </div>
-                    <div className="text-sm font-mono text-slate-200">
+                    <div className="text-sm font-mono text-(--folio-ink)">
                       {SITE.links.email}
                     </div>
                   </div>
                   {copiedField === "email" && (
-                    <span className="ml-auto text-[10px] text-emerald-400 font-bold px-2 py-1 bg-emerald-500/10 rounded">
+                    <span className="ml-auto text-[10px] text-emerald-800 font-bold px-2 py-1 bg-emerald-500/10 rounded">
                       已复制
                     </span>
                   )}
@@ -1941,21 +1851,21 @@ export default function PortfolioChinese() {
                 <button
                   type="button"
                   onClick={() => handleCopy(SITE.links.phone, "phone")}
-                  className="flex items-center gap-4 p-3 rounded-xl bg-slate-900/50 border border-slate-800 hover:border-sky-500/50 hover:bg-slate-900 transition-all group text-left shadow-sm"
+                  className="flex items-center gap-4 p-3 rounded-xl bg-white border border-(--folio-line) hover:border-sky-500/50 hover:bg-white transition-all group text-left shadow-sm"
                 >
-                  <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center group-hover:bg-sky-500/20 group-hover:text-sky-400 transition-colors">
-                    <Phone className="w-5 h-5 text-slate-400" />
+                  <div className="w-10 h-10 rounded-full bg-(--folio-tint) flex items-center justify-center group-hover:bg-sky-500/20 group-hover:text-(--folio-accent) transition-colors">
+                    <Phone className="w-5 h-5 text-(--folio-muted)" />
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                    <div className="text-[10px] font-bold text-(--folio-muted) uppercase tracking-wider">
                       电话
                     </div>
-                    <div className="text-sm font-mono text-slate-200">
+                    <div className="text-sm font-mono text-(--folio-ink)">
                       {SITE.links.phone}
                     </div>
                   </div>
                   {copiedField === "phone" && (
-                    <span className="ml-auto text-[10px] text-emerald-400 font-bold px-2 py-1 bg-emerald-500/10 rounded">
+                    <span className="ml-auto text-[10px] text-emerald-800 font-bold px-2 py-1 bg-emerald-500/10 rounded">
                       已复制
                     </span>
                   )}
@@ -1967,14 +1877,14 @@ export default function PortfolioChinese() {
           </div>
         </Section>
 
-        <footer className="py-12 border-t border-slate-900 bg-slate-950 mt-12 relative z-10">
+        <footer className="py-12 border-t border-(--folio-line) bg-(--folio-paper) mt-12 relative z-10">
           <div className="max-w-6xl mx-auto px-6">
             <div className="flex flex-col md:flex-row justify-between items-center gap-6">
               <div className="text-center md:text-left">
-                <div className="font-bold text-slate-200 text-sm mb-1">
+                <div className="font-bold text-(--folio-ink) text-sm mb-1">
                   {SITE.name}
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-(--folio-muted)">
                   © {new Date().getFullYear()} · Built with React, Tailwind &
                   Framer Motion.
                 </div>
@@ -1989,7 +1899,7 @@ export default function PortfolioChinese() {
                   <motion.a
                     key={i}
                     href={href}
-                    className="w-10 h-10 bg-slate-900 rounded-full flex items-center justify-center text-slate-400 border border-slate-800 hover:border-sky-500 hover:text-sky-400 hover:bg-slate-900 transition-all shadow-sm"
+                    className="w-10 h-10 bg-white rounded-full flex items-center justify-center text-(--folio-muted) border border-(--folio-line) hover:border-sky-500 hover:text-(--folio-accent) hover:bg-white transition-all shadow-sm"
                     whileHover={{ y: -3 }}
                     whileTap={{ scale: 0.9 }}
                   >
