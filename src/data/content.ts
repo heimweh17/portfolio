@@ -143,7 +143,7 @@ export const projects: Project[] = [
       "Upload a CSV or GeoJSON file to see where points cluster, or explore a city using OpenStreetMap data. I also built a local Kubernetes setup for the app.",
     highlights: [
       "Built a React/TypeScript and FastAPI application integrating OpenStreetMap services, CSV/GeoJSON uploads, PostgreSQL, DBSCAN clustering, density analysis, and interactive Leaflet visualizations.",
-      "Independently deployed the frontend, GIS backend, and database across Vercel, Render, and Neon, separating deterministic spatial analysis from optional Gemini-powered AI inference. The AI service was previously deployed on AWS and is currently paused.",
+      "Independently deployed the frontend, GIS backend, and database across Vercel, Render, and Neon. Originally deployed AI inference as a separate microservice on AWS, later integrating UF NaviGator into the main backend while keeping spatial analysis independent of AI.",
       "Deployed containerized React, FastAPI, and PostgreSQL services on a local Kubernetes (kind) cluster, configuring Deployments, StatefulSets, persistent storage, health probes, resource limits, and rolling updates.",
       "Integrated Prometheus and Grafana to track API availability, request throughput, p95 latency, and error rates. Defined alert rules and implemented structured JSON logging and cross-service request correlation.",
       "Built GitHub Actions pipelines for automated linting, tests, Docker builds, and infrastructure validation, including Kubernetes Kustomize manifests and backend health checks.",
@@ -196,7 +196,7 @@ export const projects: Project[] = [
       "Documented how each measure is calculated and where it falls short. Football travel uses venue-to-venue straight-line round trips, for example, rather than claiming to know teams’ actual itineraries.",
     ],
     stack: ["Python", "JavaScript", "Leaflet", "GeoJSON", "OpenStreetMap", "GitHub Pages"],
-    screenshots: ["/screenshots/geo-info-overview-2026.webp", "/screenshots/geo-info-football-2026.webp", "/screenshots/geo-info-travel-2026.webp", "/screenshots/geo-info-election-2026.webp"],
+    screenshots: ["/screenshots/geo-info-travel-2026.webp", "/screenshots/geo-info-election-2026.webp", "/screenshots/geo-info-football-2026.webp", "/screenshots/geo-info-overview-2026.webp"],
     links: { demo: "https://heimweh17.github.io/geo-info-desk/", code: "https://github.com/heimweh17/geo-info-desk" },
   },
   {
@@ -242,8 +242,8 @@ export const projects: Project[] = [
       "Python",
       "Pydantic",
     ],
-    screenshots: ["/screenshots/swampguard-1.jpg", "/screenshots/swampguard-2.jpg", "/screenshots/swampguard-3.jpg", "/screenshots/swampguard-4.jpg", "/screenshots/swampguard-5.jpg"],
-    links: { code: "https://github.com/heimweh17/SwampGuard" },
+    screenshots: ["/screenshots/swampguard-2.jpg", "/screenshots/swampguard-3.jpg", "/screenshots/swampguard-1.jpg", "/screenshots/swampguard-4.jpg", "/screenshots/swampguard-5.jpg"],
+    links: { code: "https://github.com/renwen-lu/SwampGuard-AI-Powered-Insurance-Claims-Assistant" },
   },
   {
     slug: "smart-scribe",
@@ -345,6 +345,7 @@ export const skillGroups = [
   ["Software & Backend","React","Next.js","Node.js","Express","FastAPI","Flask","REST APIs","SQLAlchemy"],
   ["Data, AI & GIS","Pandas","NumPy","SciPy","scikit-learn","OpenCV","MediaPipe","Leaflet","ArcGIS Pro","Google Earth Engine","Streamlit"],
   ["Databases","PostgreSQL","MongoDB","MySQL / MariaDB","SQLite","Snowflake"],
-  ["Cloud & Automation","Docker","Docker Compose","AWS","Vercel","Render","Git","GitHub Actions","QStash","Linux / Unix","Kubernetes","Ansible","Terraform","Prometheus","Grafana"],
+  ["Cloud & Delivery","Docker","Docker Compose","Kubernetes","AWS","Vercel","Render","Git","GitHub Actions","QStash"],
+  ["Automation & Observability","Ansible","Terraform","Prometheus","Grafana","Linux / Unix"],
   ["Systems & Infrastructure","Bare-Metal Provisioning","IPMI / BMC","BIOS / UEFI","RAID","TCP/IP","SSH","Tailscale","POSIX / IPC","Make","Valgrind"],
 ];

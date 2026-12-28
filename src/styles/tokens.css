@@ -1,0 +1,117 @@
+@font-face {
+  font-family: "Newsreader";
+  src: url("/fonts/newsreader.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Manrope";
+  src: url("/fonts/manrope.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root,
+[data-theme="dark"] {
+  /* Nocturne (Default Dark) — deep midnight slate & silver-gelatin ink */
+  --bg: #090e14;
+  --bg-elevated: #0d141d;
+  --bg-frame: #111a25;
+  --bg-glass: rgba(9, 14, 20, 0.84);
+  --drawer-bg: rgba(7, 11, 16, 0.97);
+
+  --ink: #eef2f6;
+  --ink-soft: #c5d0db;
+  --muted: #8a9db0;
+  --faint: #65788b;
+  --accent: #8ec0e8;
+  --accent-soft: rgba(142, 192, 232, 0.14);
+  --accent-glow: rgba(142, 192, 232, 0.28);
+  --accent-on: #071018;
+
+  --rule: rgba(196, 218, 238, 0.12);
+  --rule-strong: rgba(196, 218, 238, 0.27);
+  --frame-corner: rgba(238, 242, 246, 0.52);
+  --gate-corner: rgba(142, 192, 232, 0.34);
+
+  --trail-stroke: rgba(142, 192, 232, 0.52);
+  --trail-halo: rgba(9, 14, 20, 0.88);
+  --map-url: url("/states-dark.svg");
+  --edge-relief: url("/edge-relief-dark.svg");
+  --grain-opacity: 0.03;
+  --img-filter: saturate(0.8) brightness(0.9);
+  --img-filter-hover: saturate(1) brightness(1);
+  --stage-bg: #0b1118;
+  --osm-filter: saturate(0.4) brightness(0.68) contrast(1.12);
+  --osm-opacity: 0.78;
+  --osm-std-filter: invert(0.92) hue-rotate(180deg) saturate(0.46) brightness(0.84) contrast(0.96);
+  --osm-std-opacity: 0.84;
+  --sat-filter: brightness(0.74) saturate(0.78) contrast(1.06);
+  --sat-opacity: 0.88;
+  --hero-fade: rgba(9, 14, 20, 0.92);
+  --popover-bg: rgba(11, 17, 24, 0.94);
+  --popover-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
+
+  /* Typography */
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Motion */
+  --ease-cinema: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Layout */
+  --header-h: 62px;
+  --wrap-max: 80rem;
+  --pad-x: clamp(1.25rem, 4.8vw, 4.5rem);
+}
+
+[data-theme="light"] {
+  /* Daylight Atlas (Light) — crisp engraved blue-white paper, Prussian navy ink */
+  --bg: #f3f7fb;
+  --bg-elevated: #eaf1f8;
+  --bg-frame: #e1ebf4;
+  --bg-glass: rgba(243, 247, 251, 0.86);
+  --drawer-bg: rgba(243, 247, 251, 0.97);
+
+  --ink: #0f2942;
+  --ink-soft: #254563;
+  --muted: #466480;
+  --faint: #5f7c96;
+  --accent: #1a5888;
+  --accent-soft: rgba(26, 88, 136, 0.1);
+  --accent-glow: rgba(26, 88, 136, 0.22);
+  --accent-on: #f3f7fb;
+
+  --rule: rgba(15, 41, 66, 0.13);
+  --rule-strong: rgba(15, 41, 66, 0.28);
+  --frame-corner: rgba(243, 247, 251, 0.85);
+  --gate-corner: rgba(26, 88, 136, 0.36);
+
+  --trail-stroke: rgba(20, 66, 108, 0.62);
+  --trail-halo: rgba(243, 247, 251, 0.9);
+  --map-url: url("/states.svg");
+  --edge-relief: url("/edge-relief-light.svg");
+  --grain-opacity: 0.02;
+  --img-filter: saturate(0.95) brightness(0.99);
+  --img-filter-hover: saturate(1.02) brightness(1);
+  --stage-bg: #e7eff6;
+  --osm-filter: saturate(0.4) contrast(1.02) brightness(1.02);
+  --osm-opacity: 0.82;
+  --osm-std-filter: saturate(0.84) brightness(0.99) contrast(0.98);
+  --osm-std-opacity: 0.9;
+  --sat-filter: brightness(1.06) saturate(0.58) contrast(0.92);
+  --sat-opacity: 0.44;
+  --hero-fade: rgba(243, 247, 251, 0.92);
+  --popover-bg: rgba(246, 250, 253, 0.96);
+  --popover-shadow: 0 16px 36px rgba(15, 41, 66, 0.14);
+}
+
+:lang(zh-CN) {
+  --font-serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", SimSun, Georgia, serif;
+  --font-sans: "Manrope", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}

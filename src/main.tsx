@@ -2,9 +2,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
-import "./index.css";
-import App from "./App";
-import { BeyondWorkPage, ExperienceDetailPage, HomePage, NotFound, ProjectPage, ResumePage } from "./portfolio/Pages";
+import { MapThemeProvider } from "./components/MapThemeProvider";
+import HomePage from "./pages/HomePage";
+import { BeyondWorkPage, ExperienceDetailPage, NotFound, ProjectPage, ResumePage } from "./pages/DetailPages";
 
 const collectAnalytics = import.meta.env.PROD && ["aliu.me", "www.aliu.me"].includes(window.location.hostname);
 
@@ -18,11 +18,11 @@ if (collectAnalytics) {
 
 const router = createBrowserRouter([
   {
-    element: <><Outlet /><ScrollRestoration /></>,
+    element: <MapThemeProvider><Outlet /></MapThemeProvider>,
     children: [
       ...["/", "/zh"].map((path) => ({
         path,
-        element: <App />,
+        lazy: async () => ({ Component: (await import("./App")).default }),
         children: [
           { index: true, element: <HomePage /> },
           { path: "projects", element: <Navigate replace to={path + "#projects"} /> },
@@ -36,6 +36,15 @@ const router = createBrowserRouter([
           { path: "*", element: <NotFound /> },
         ],
       })),
+    ],
+  },
+  {
+    // Keep Tailwind's reset on the legacy pages only.
+    lazy: async () => {
+      await import("./index.css");
+      return { element: <><Outlet /><ScrollRestoration /></> };
+    },
+    children: [
       { path: "photos", lazy: async () => ({ Component: (await import("./PhotoGallery")).default }) },
       { path: "blog", lazy: async () => ({ Component: (await import("./Blog")).default }) },
       { path: "vp", lazy: async () => ({ Component: (await import("./Apple")).default }) },
