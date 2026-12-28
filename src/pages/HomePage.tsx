@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUpRight, Check, ChevronDown, Copy, Github, Linkedin, Minimize2, RotateCcw, Ruler } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Check, ChevronDown, Copy, Github, Linkedin, Maximize2, Minimize2, RotateCcw, Ruler } from "lucide-react";
 import { Link } from "react-router-dom";
 import HeroCanvas, { type HeroCanvasHandle, type HoverLinkPayload, type MeasurePoint } from "../components/HeroCanvas";
 import HeroBasemapLayer from "../components/HeroBasemapLayer";
@@ -402,9 +402,20 @@ export default function HomePage() {
                 <span>{t("Exit", "退出")}</span>
               </button>
             ) : (
-              <Link className="hero-down-btn" to="#profile" aria-label={t("Scroll down", "向下浏览")}>
-                <ArrowDown size={16} aria-hidden="true" />
-              </Link>
+              <div className="hero-mobile-actions">
+                <button
+                  type="button"
+                  className="mobile-explore-btn"
+                  onClick={() => setFullMap(true)}
+                  aria-label={t("Explore map", "放大看图")}
+                >
+                  <Maximize2 size={12} aria-hidden="true" />
+                  <span>{t("Map", "地图")}</span>
+                </button>
+                <Link className="hero-down-btn" to="#profile" aria-label={t("Scroll down", "向下浏览")}>
+                  <ArrowDown size={16} aria-hidden="true" />
+                </Link>
+              </div>
             )}
           </div>
         </div>
@@ -485,7 +496,9 @@ export default function HomePage() {
                         <div>
                           <h3 className="exp-row-org">{item.organization}</h3>
                           <p className="exp-row-role">
-                            {item.role} &nbsp;·&nbsp; {item.location}
+                            <span>{item.role}</span>
+                            <span className="exp-role-sep" aria-hidden="true">·</span>
+                            <span>{item.location}</span>
                           </p>
                         </div>
                       </div>
@@ -653,9 +666,9 @@ export default function HomePage() {
                       "高中暑假在夏令营教过数学，大学里参与筹办校园活动，也参加过舞狮舞龙表演。不写代码的时候，喜欢逛地图、自驾出游、打羽毛球和匹克球。",
                     )}
                   </p>
-                  <Link className="hairline-link" to={prefix + "/beyond-work"}>
-                    {t("More", "更多")}
-                    <ArrowUpRight size={14} aria-hidden="true" />
+                  <Link className="interlude-more-btn" to={prefix + "/beyond-work"}>
+                    <span>{t("More", "更多")}</span>
+                    <ArrowUpRight size={15} aria-hidden="true" />
                   </Link>
                 </div>
               </div>
@@ -744,6 +757,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       className="copy-icon-btn"
+                      data-copied={copied}
                       onClick={copyEmail}
                       aria-label={copied ? t("Copied", "已复制") : t("Copy email", "复制邮箱")}
                       title={copied ? t("Copied", "已复制") : t("Copy", "复制")}

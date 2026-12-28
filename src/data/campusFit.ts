@@ -67,7 +67,7 @@ export function getCampusFit(viewW: number, viewH: number): FitRect {
     offY = (viewH - drawH) * 0.45;
   } else {
     drawW = viewH * MAP_ASPECT;
-    offX = (viewW - drawW) * (viewW < 700 ? 0.84 : 0.5);
+    offX = (viewW - drawW) * (viewAspect < 0.92 ? 0.84 : 0.5);
   }
   return { drawW, drawH, offX, offY };
 }

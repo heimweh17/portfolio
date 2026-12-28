@@ -36,7 +36,8 @@ export default function App() {
     document.documentElement.lang = zh ? "zh-CN" : "en";
     const h1 = mainRef.current?.querySelector("h1")?.textContent;
     const name = zh ? "刘昊洲" : "Alex Liu";
-    document.title = pathname === home ? `${name} · ${zh ? "个人主页" : "Portfolio"}` : `${h1 ?? name} · ${name}`;
+    const tagline = zh ? "计算机科学与 GIS" : "Computer Science & GIS";
+    document.title = pathname === home ? `${name} · ${tagline}` : `${h1 ?? name} · ${name}`;
   }, [pathname, home, zh]);
 
   // Fixed deep-link scrolling: handles BOTH initial load with #hash AND route changes

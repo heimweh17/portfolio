@@ -492,7 +492,7 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
       // - macro (default hero):  10 calm, sweeping print-grade curves (native DPR!)
       // - medium (explore map):  16 balanced contours across full Gainesville
       // - detail (zoom >= 1.55): 22 crisp true-3DEP contours
-      const levels = isMacro ? 10 : tier === "medium" ? 16 : 22;
+      const levels = isMacro ? (width < 640 ? 7 : 10) : tier === "medium" ? 16 : 22;
       const scCols = isMacro ? 124 : tier === "medium" ? 160 : 210;
       const scRows = isMacro ? 78 : tier === "medium" ? 96 : 126;
       const cellW = pW / (scCols - 1);
@@ -524,13 +524,18 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
       for (let li = 0; li < levels; li++) {
         const iso = minV + ((maxV - minV) * li) / (levels - 1);
         const isMajor = li % (isMacro ? 2 : 3) === 0;
+        const isMobileMacro = isMacro && width < 640;
         const alpha = isHillshade
           ? isLight
             ? isMajor ? 0.2 : 0.075
             : isMajor ? 0.19 : 0.07
-          : isLight
-            ? isMajor ? 0.34 : 0.14
-            : isMajor ? 0.29 : 0.12;
+          : isMobileMacro
+            ? isLight
+              ? isMajor ? 0.25 : 0.085
+              : isMajor ? 0.21 : 0.075
+            : isLight
+              ? isMajor ? 0.34 : 0.14
+              : isMajor ? 0.29 : 0.12;
 
         pctx.beginPath();
         pctx.strokeStyle = `rgba(${inkRGB}, ${alpha})`;
@@ -751,6 +756,7 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
 
         // 1b. Draw ALL crisp hard-edged vectors directly at native screen DPR (zero seam, razor sharp!)
         const showExploreNet = !isMacro;
+        const isMobileHero = isMacro && width < 640;
         ctx.save();
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
@@ -763,8 +769,8 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
           drawScreenPaths(ctx, wideVectors.lakes, v, ctx.fillStyle, true);
         }
 
-        // Experimental Gainesville creeks (Hogtown Creek, Sweetwater Branch)
-        if (CREEKS.length && (showExploreNet || SHOW_STREAMS_ON_HERO)) {
+        // Experimental Gainesville creeks (hidden on narrow mobile landing hero for pure serenity)
+        if (CREEKS.length && (showExploreNet || (SHOW_STREAMS_ON_HERO && !isMobileHero))) {
           const baseAlpha = showExploreNet ? (isLight ? 0.42 : 0.38) : isLight ? 0.24 : 0.22;
           for (const cr of CREEKS) {
             const isActive = hoveredCreek?.name === cr.name;
@@ -776,79 +782,90 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
           }
         }
 
-        // Unified seamless road network (identical stroke & casing across entire city!)
-        const casingColor = `rgba(${bgRGB}, ${isLight ? 0.72 : 0.78})`;
-        const majorColor = isLight ? "rgba(58, 68, 78, 0.34)" : "rgba(220, 228, 236, 0.25)";
-        const minorColor = isLight ? "rgba(58, 68, 78, 0.27)" : "rgba(220, 228, 236, 0.20)";
-        const interstateColor = isLight ? "rgba(44, 54, 66, 0.42)" : "rgba(228, 234, 240, 0.31)";
+        // Unified seamless road network (omitted on mobile landing hero so nothing slashes behind the title!)
+        if (!isMobileHero) {
+          const casingColor = `rgba(${bgRGB}, ${isLight ? 0.72 : 0.78})`;
+          const majorColor = isLight ? "rgba(58, 68, 78, 0.34)" : "rgba(220, 228, 236, 0.25)";
+          const minorColor = isLight ? "rgba(58, 68, 78, 0.27)" : "rgba(220, 228, 236, 0.20)";
+          const interstateColor = isLight ? "rgba(44, 54, 66, 0.42)" : "rgba(228, 234, 240, 0.31)";
 
-        const majorSet = showExploreNet ? wideVectors.roadsMajor : avenues;
-        const minorSet = showExploreNet ? [...wideVectors.roadsMinor, ...(sw2ndAve ?? [])] : (sw2ndAve ?? []);
+          const majorSet = showExploreNet ? wideVectors.roadsMajor : avenues;
+          const minorSet = showExploreNet ? [...wideVectors.roadsMinor, ...(sw2ndAve ?? [])] : (sw2ndAve ?? []);
 
-        // Pass 1: clean background casings
-        ctx.strokeStyle = casingColor;
-        if (minorSet.length) {
-          ctx.lineWidth = 2.2;
-          drawScreenPaths(ctx, minorSet, v, undefined, false);
-        }
-        ctx.lineWidth = 3.0;
-        drawScreenPaths(ctx, majorSet, v, undefined, false);
-        if (showExploreNet && wideVectors.interstate?.length) {
-          ctx.lineWidth = 3.8;
-          drawScreenPaths(ctx, wideVectors.interstate, v, undefined, false);
+          // Pass 1: clean background casings
+          ctx.strokeStyle = casingColor;
+          if (minorSet.length) {
+            ctx.lineWidth = 2.2;
+            drawScreenPaths(ctx, minorSet, v, undefined, false);
+          }
+          ctx.lineWidth = 3.0;
+          drawScreenPaths(ctx, majorSet, v, undefined, false);
+          if (showExploreNet && wideVectors.interstate?.length) {
+            ctx.lineWidth = 3.8;
+            drawScreenPaths(ctx, wideVectors.interstate, v, undefined, false);
+          }
+
+          // Pass 2: crisp centerlines
+          if (minorSet.length) {
+            ctx.strokeStyle = minorColor;
+            ctx.lineWidth = 0.85;
+            drawScreenPaths(ctx, minorSet, v, undefined, false);
+          }
+          ctx.strokeStyle = majorColor;
+          ctx.lineWidth = 1.05;
+          drawScreenPaths(ctx, majorSet, v, undefined, false);
+          if (showExploreNet && wideVectors.interstate?.length) {
+            ctx.strokeStyle = interstateColor;
+            ctx.lineWidth = 1.5;
+            drawScreenPaths(ctx, wideVectors.interstate, v, undefined, false);
+          }
         }
 
-        // Pass 2: crisp centerlines
-        if (minorSet.length) {
-          ctx.strokeStyle = minorColor;
-          ctx.lineWidth = 0.85;
-          drawScreenPaths(ctx, minorSet, v, undefined, false);
-        }
-        ctx.strokeStyle = majorColor;
-        ctx.lineWidth = 1.05;
-        drawScreenPaths(ctx, majorSet, v, undefined, false);
-        if (showExploreNet && wideVectors.interstate?.length) {
-          ctx.strokeStyle = interstateColor;
-          ctx.lineWidth = 1.5;
-          drawScreenPaths(ctx, wideVectors.interstate, v, undefined, false);
-        }
-
-        // Lake Alice
-        ctx.fillStyle = `rgba(${inkRGB}, ${isLight ? 0.18 : 0.2})`;
-        ctx.strokeStyle = `rgba(${inkRGB}, ${isLight ? 0.52 : 0.46})`;
-        ctx.lineWidth = 1.15;
+        // Lake Alice (whisper-subtle embossed watermark on mobile landing hero)
+        ctx.fillStyle = `rgba(${inkRGB}, ${isMobileHero ? 0.06 : isLight ? 0.18 : 0.2})`;
+        ctx.strokeStyle = `rgba(${inkRGB}, ${isMobileHero ? (isLight ? 0.26 : 0.22) : isLight ? 0.52 : 0.46})`;
+        ctx.lineWidth = isMobileHero ? 0.85 : 1.15;
         drawScreenPaths(ctx, lakes, v, ctx.fillStyle, true);
 
         // Ben Hill Griffin Stadium ("The Swamp")
-        ctx.fillStyle = `rgba(${inkRGB}, ${isLight ? 0.15 : 0.16})`;
-        ctx.strokeStyle = `rgba(${inkRGB}, ${isLight ? 0.56 : 0.52})`;
-        ctx.lineWidth = 1.25;
+        ctx.fillStyle = `rgba(${inkRGB}, ${isMobileHero ? 0.055 : isLight ? 0.15 : 0.16})`;
+        ctx.strokeStyle = `rgba(${inkRGB}, ${isMobileHero ? (isLight ? 0.28 : 0.24) : isLight ? 0.56 : 0.52})`;
+        ctx.lineWidth = isMobileHero ? 0.9 : 1.25;
         drawScreenPaths(ctx, stadium, v, ctx.fillStyle, true);
 
         // O'Connell Center / Exactech Arena polygon footprint
         if (oconnellPoly?.length) {
-          ctx.fillStyle = `rgba(${inkRGB}, ${isLight ? 0.15 : 0.16})`;
-          ctx.strokeStyle = `rgba(${inkRGB}, ${isLight ? 0.56 : 0.52})`;
-          ctx.lineWidth = 1.25;
+          ctx.fillStyle = `rgba(${inkRGB}, ${isMobileHero ? 0.055 : isLight ? 0.15 : 0.16})`;
+          ctx.strokeStyle = `rgba(${inkRGB}, ${isMobileHero ? (isLight ? 0.28 : 0.24) : isLight ? 0.56 : 0.52})`;
+          ctx.lineWidth = isMobileHero ? 0.9 : 1.25;
           drawScreenPaths(ctx, oconnellPoly, v, ctx.fillStyle, true);
         }
         ctx.restore();
 
         // Subtle calm reading veil (fades away completely inside full-map explore mode!)
         if (!fullMapRef.current) {
-          const veil = ctx.createRadialGradient(
-            width * 0.19,
-            height * 0.78,
-            width * 0.04,
-            width * 0.19,
-            height * 0.78,
-            Math.max(width, height) * 0.42,
-          );
-          veil.addColorStop(0, `rgba(${bgRGB}, ${isLight ? 0.96 : 0.94})`);
-          veil.addColorStop(0.58, `rgba(${bgRGB}, ${isLight ? 0.55 : 0.46})`);
-          veil.addColorStop(1, `rgba(${bgRGB}, 0)`);
-          ctx.fillStyle = veil;
-          ctx.fillRect(0, 0, width, height);
+          if (isMobileHero) {
+            const mobileVeil = ctx.createLinearGradient(0, height * 0.44, 0, height * 0.92);
+            mobileVeil.addColorStop(0, `rgba(${bgRGB}, 0)`);
+            mobileVeil.addColorStop(0.55, `rgba(${bgRGB}, ${isLight ? 0.62 : 0.56})`);
+            mobileVeil.addColorStop(1, `rgba(${bgRGB}, ${isLight ? 0.98 : 0.96})`);
+            ctx.fillStyle = mobileVeil;
+            ctx.fillRect(0, height * 0.44, width, height * 0.56);
+          } else {
+            const veil = ctx.createRadialGradient(
+              width * 0.19,
+              height * 0.78,
+              width * 0.04,
+              width * 0.19,
+              height * 0.78,
+              Math.max(width, height) * 0.42,
+            );
+            veil.addColorStop(0, `rgba(${bgRGB}, ${isLight ? 0.96 : 0.94})`);
+            veil.addColorStop(0.58, `rgba(${bgRGB}, ${isLight ? 0.55 : 0.46})`);
+            veil.addColorStop(1, `rgba(${bgRGB}, 0)`);
+            ctx.fillStyle = veil;
+            ctx.fillRect(0, 0, width, height);
+          }
 
           const fadeTop = ctx.createLinearGradient(0, 0, 0, 86);
           fadeTop.addColorStop(0, `rgba(${bgRGB}, 0.72)`);
@@ -874,8 +891,10 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
       // 2. Upright interactive landmark pins:
       //    - On DEM/Hillshade: polygons (Lake Alice, Swamp, O'Connell) stay dot-free; points stay delicate.
       //    - On Gray Map/Satellite/OSM: ALL landmarks (including polygons) show high-contrast dual-stroke pins!
+      const isMobileLanding = !fullMapRef.current && width < 640;
       for (const lm of LANDMARKS) {
         if (lm.exploreOnly && !fullMapRef.current) continue;
+        if (isMobileLanding && !isBasemap) continue;
         if (!isBasemap && lm.isPolygon) continue;
 
         const [lx, ly] = mapToScreen(lm.pt[0], lm.pt[1], width, height, v);

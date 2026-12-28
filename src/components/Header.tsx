@@ -219,7 +219,7 @@ export default function Header() {
             </button>
 
             <Link
-              className="tool-btn"
+              className="tool-btn tool-lang-desktop"
               to={alternate}
               aria-label={zh ? "English" : "中文"}
               lang={zh ? "en" : "zh-CN"}
@@ -279,6 +279,39 @@ export default function Header() {
               </Link>
             ))}
           </nav>
+
+          {isHome && (
+            <div className="drawer-map-section">
+              <div className="drawer-map-head">
+                <span className="mono-meta">{t("Map layers", "地图图层")}</span>
+                <button
+                  type="button"
+                  className="drawer-explore-btn"
+                  onClick={() => {
+                    closeMenu();
+                    if (!fullMap) toggleFullMap();
+                  }}
+                >
+                  <Maximize2 size={12} aria-hidden="true" />
+                  <span>{t("Explore map", "放大看图")}</span>
+                </button>
+              </div>
+              <div className="drawer-layer-grid">
+                {LAYER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="layer-option"
+                    data-active={mapMode === opt.id}
+                    onClick={() => setMapMode(opt.id)}
+                  >
+                    <span className={`layer-swatch swatch-${opt.id}`} aria-hidden="true" />
+                    <span>{zh ? opt.zh : opt.en}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="chapter-drawer-meta">
             <Link className="hairline-link" to={prefix + "/resume"} onClick={() => setMenuOpen(false)}>
