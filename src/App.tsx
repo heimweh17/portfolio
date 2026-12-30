@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
 import "./styles/tokens.css";
 import "./styles/nocturne.css";
+import { useEffect, useRef, useState } from "react";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import Header from "./components/Header";
 import { useLocale } from "./data/locale";
 
@@ -43,12 +43,11 @@ export default function App() {
   // Fixed deep-link scrolling: handles BOTH initial load with #hash AND route changes
   useEffect(() => {
     const current = pathname + hash;
-    const section = hash === "#work" ? "experience" : hash.slice(1);
     if (isFirstRender.current) {
       isFirstRender.current = false;
       if (hash) {
         requestAnimationFrame(() => {
-          const target = document.getElementById(section);
+          const target = document.getElementById(hash.slice(1));
           if (target) {
             target.scrollIntoView({ behavior: "auto" });
             target.focus({ preventScroll: true });
@@ -61,7 +60,7 @@ export default function App() {
 
     if (prev.current !== current) {
       if (hash) {
-        const target = document.getElementById(section);
+        const target = document.getElementById(hash.slice(1));
         if (target) {
           target.scrollIntoView({ behavior: "smooth" });
           target.focus({ preventScroll: true });

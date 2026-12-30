@@ -4,6 +4,11 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoratio
 import { Analytics } from "@vercel/analytics/react";
 import { MapThemeProvider } from "./components/MapThemeProvider";
 import HomePage from "./pages/HomePage";
+import AtlasPage from "./pages/AtlasPage";
+import StatusPage from "./pages/StatusPage";
+import LabPage from "./pages/LabPage";
+import NowPage from "./pages/NowPage";
+import GuestbookPage from "./pages/GuestbookPage";
 import { BeyondWorkPage, ExperienceDetailPage, NotFound, ProjectPage, ResumePage } from "./pages/DetailPages";
 
 const collectAnalytics = import.meta.env.PROD && ["aliu.me", "www.aliu.me"].includes(window.location.hostname);
@@ -18,25 +23,36 @@ if (collectAnalytics) {
 
 const router = createBrowserRouter([
   {
-    element: <MapThemeProvider><Outlet /></MapThemeProvider>,
-    children: [
-      ...["/", "/zh"].map((path) => ({
-        path,
-        lazy: async () => ({ Component: (await import("./App")).default }),
-        children: [
-          { index: true, element: <HomePage /> },
-          { path: "projects", element: <Navigate replace to={path + "#projects"} /> },
-          { path: "projects/:slug", element: <ProjectPage /> },
-          { path: "experience", element: <Navigate replace to={path + "#experience"} /> },
-          { path: "experience/uf-sase", element: <Navigate replace to={path === "/" ? "/beyond-work#uf-sase" : "/zh/beyond-work#uf-sase"} /> },
-          { path: "experience/:slug", element: <ExperienceDetailPage /> },
-          { path: "about", element: <Navigate replace to={path + "#about"} /> },
-          { path: "beyond-work", element: <BeyondWorkPage /> },
-          { path: "resume", element: <ResumePage /> },
-          { path: "*", element: <NotFound /> },
-        ],
-      })),
-    ],
+    element: (
+      <MapThemeProvider>
+        <Outlet />
+      </MapThemeProvider>
+    ),
+    children: ["/", "/zh"].map((base) => ({
+      path: base,
+      lazy: async () => ({ Component: (await import("./App")).default }),
+      children: [
+        { index: true, element: <HomePage /> },
+        { path: "projects", element: <Navigate replace to={base + "#projects"} /> },
+        { path: "projects/:slug", element: <ProjectPage /> },
+        { path: "experience", element: <Navigate replace to={base + "#experience"} /> },
+        {
+          path: "experience/uf-sase",
+          element: <Navigate replace to={base === "/" ? "/beyond-work#uf-sase" : "/zh/beyond-work#uf-sase"} />,
+        },
+        { path: "experience/:slug", element: <ExperienceDetailPage /> },
+        { path: "about", element: <Navigate replace to={base + "#about"} /> },
+        { path: "beyond-work", element: <BeyondWorkPage /> },
+        { path: "atlas", element: <AtlasPage /> },
+        { path: "status", element: <StatusPage /> },
+        { path: "lab", element: <LabPage /> },
+        { path: "lab/:experiment", element: <LabPage /> },
+        { path: "now", element: <NowPage /> },
+        { path: "guestbook", element: <GuestbookPage /> },
+        { path: "resume", element: <ResumePage /> },
+        { path: "*", element: <NotFound /> },
+      ],
+    })),
   },
   {
     // Keep Tailwind's reset on the legacy pages only.

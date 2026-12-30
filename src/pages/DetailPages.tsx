@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowUpRight, Github } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import {LivePanel} from "./StatusPage";
 import ScreeningGallery from "../components/ScreeningGallery";
 import { experience, projects, site, type ProjectLinks } from "../data/content";
 import { chineseExperience, chineseProjects, translateTerm } from "../data/content.zh";
@@ -33,8 +34,9 @@ export function ProjectPage() {
   const list = zh ? chineseProjects : projects;
   const project = list.find((p) => p.slug === slug);
 
-  if (!project) return <NotFound back={home + "#projects"} label={t("All works", "全部项目")} />;
+  if (!project) return <NotFound back={home + "#projects"} label={t("All projects", "全部项目")} />;
 
+  const lab = slug === "home-lab-infrastructure";
   const hasGallery = Boolean(project.screenshots?.length);
 
   return (
@@ -42,10 +44,10 @@ export function ProjectPage() {
       <div className="flow-edge-relief" aria-hidden="true" />
       <article className="wrap detail-page">
         <Link className="detail-back" to={home + "#projects"}>
-          <ArrowLeft size={14} aria-hidden="true" /> {t("Works", "返回项目")}
+          <ArrowLeft size={14} aria-hidden="true" /> {t("Projects", "返回项目")}
         </Link>
 
-        <div className={hasGallery ? "detail-split-top" : "detail-solo-top"}>
+        <div className={lab ? "lab-title" : hasGallery ? "detail-split-top" : "detail-solo-top"}>
           <header className="detail-head">
             <div className="chapter-eyebrow">{project.subtitle}</div>
             <h1 tabIndex={-1}>{project.name}</h1>
@@ -53,11 +55,12 @@ export function ProjectPage() {
             <ActionLinks links={project.links} />
           </header>
 
-          {hasGallery && (
+          {hasGallery && !lab && (
             <ScreeningGallery key={project.slug} title={project.name} images={project.screenshots!} />
           )}
         </div>
 
+        {lab && <LivePanel embedded />}
         <div className="detail-body-grid">
           <section>
             <h2>{project.smallProjects ? t("Projects in this collection", "项目列表") : t("Technical notes", "技术亮点")}</h2>
@@ -79,7 +82,7 @@ export function ProjectPage() {
                     <p>{item.summary}</p>
                     <p className="mono-meta">{item.stack.map((s) => (zh ? translateTerm(s) : s)).join(" · ")}</p>
                     <ActionLinks links={item.links} />
-                  </article>
+                    </article>
                 ))}
               </div>
             )}
@@ -96,6 +99,10 @@ export function ProjectPage() {
             </aside>
           )}
         </div>
+        {lab && hasGallery && <section className="lab-archive">
+          <h2>{t("Screenshots","项目截图")}</h2>
+          <ScreeningGallery key={project.slug} title={project.name} images={project.screenshots!} />
+        </section>}
       </article>
     </div>
   );

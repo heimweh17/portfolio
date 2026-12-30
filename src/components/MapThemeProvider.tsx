@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { MapThemeContext, type ThemeMode, type MapMode } from "../data/mapContext";
+import { MapThemeContext, DEFAULT_OVERLAYS, DEFAULT_EXPLORE_OVERLAYS, type MapOverlays, type MapMode, type ThemeMode } from "../data/mapContext";
 
 export function MapThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -11,7 +11,16 @@ export function MapThemeProvider({ children }: { children: ReactNode }) {
   });
 
   const [mapMode, setMapMode] = useState<MapMode>("relief");
+  const [overlays, setOverlays] = useState<MapOverlays>(DEFAULT_OVERLAYS);
+  const [exploreOverlays, setExploreOverlays] = useState<MapOverlays>(DEFAULT_EXPLORE_OVERLAYS);
   const [fullMap, setFullMap] = useState(false);
+
+  const toggleOverlay = (key: keyof MapOverlays) => {
+    setOverlays((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+  const toggleExploreOverlay = (key: keyof MapOverlays) => {
+    setExploreOverlays((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -29,7 +38,7 @@ export function MapThemeProvider({ children }: { children: ReactNode }) {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setFullMap(false);
+      if (e.key === "Escape" && !e.defaultPrevented) setFullMap(false);
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -45,6 +54,10 @@ export function MapThemeProvider({ children }: { children: ReactNode }) {
         toggleTheme: () => setTheme((t) => (t === "dark" ? "light" : "dark")),
         mapMode,
         setMapMode,
+        overlays,
+        toggleOverlay,
+        exploreOverlays,
+        toggleExploreOverlay,
         fullMap,
         setFullMap,
         toggleFullMap: () => setFullMap((v) => !v),

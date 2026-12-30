@@ -9,7 +9,7 @@ import {
   Code2,
   Cpu,
   Camera,
-  X,
+  type LucideIcon,
   Zap,
   User,
   GraduationCap,
@@ -505,7 +505,7 @@ const AppPage = ({
 /** -----------------------------
  *  Content sections (same data, cleaner cards)
  *  ----------------------------- */
-const SectionTitle = ({ icon: Icon, title }: { icon: any; title: string }) => (
+const SectionTitle = ({ icon: Icon, title }: { icon: LucideIcon; title: string }) => (
   <div className="flex items-center gap-3 mb-5">
     <div className="grid h-10 w-10 place-items-center rounded-2xl border border-white/14 bg-white/[0.08]">
       <Icon className="h-5 w-5 text-white/85" />

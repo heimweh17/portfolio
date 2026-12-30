@@ -120,7 +120,7 @@ const RetroGrid = () => {
     if (!ctx) return;
     let w = (canvas.width = window.innerWidth);
     let h = (canvas.height = window.innerHeight);
-    let mouse = { x: 0, y: 0 };
+    const mouse = { x: 0, y: 0 };
     const drawGrid = () => {
       ctx.clearRect(0, 0, w, h);
       ctx.strokeStyle = "rgba(56, 189, 248, 0.1)";

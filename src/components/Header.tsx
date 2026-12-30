@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Layers, Maximize2, Menu, Minimize2, Moon, Sun, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Layers, Maximize2, Menu, Minimize2, Moon, SlidersHorizontal, Sun, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useLocale } from "../data/locale";
-import { useMapTheme, type MapMode } from "../data/mapContext";
+import {
+  DEFAULT_EXPLORE_OVERLAYS,
+  DEFAULT_OVERLAYS,
+  useMapTheme,
+  type MapMode,
+  type MapOverlays,
+} from "../data/mapContext";
 
 const SECTIONS = [
   { id: "overview", en: "Overview", zh: "首页" },
   { id: "profile", en: "About", zh: "关于" },
   { id: "experience", en: "Experience", zh: "经历" },
-  { id: "projects", en: "Works", zh: "项目" },
+  { id: "projects", en: "Projects", zh: "项目" },
   { id: "about", en: "Beyond", zh: "生活" },
   { id: "education", en: "Education", zh: "教育" },
   { id: "skills", en: "Skills", zh: "技能" },
@@ -26,12 +32,37 @@ const LAYER_OPTIONS: { id: MapMode; code: string; en: string; zh: string }[] = [
 
 export default function Header() {
   const { alternate, path, home, prefix, zh, t } = useLocale();
-  const { theme, toggleTheme, mapMode, setMapMode, fullMap, toggleFullMap } = useMapTheme();
+  const {
+    theme,
+    toggleTheme,
+    mapMode,
+    setMapMode,
+    overlays,
+    toggleOverlay,
+    exploreOverlays,
+    toggleExploreOverlay,
+    fullMap,
+    toggleFullMap,
+  } = useMapTheme();
+  const activeOverlays = fullMap ? exploreOverlays : overlays;
+  const toggleActiveOverlay = fullMap ? toggleExploreOverlay : toggleOverlay;
+  const OVERLAY_OPTIONS: { key: keyof MapOverlays; en: string; zh: string }[] = [
+    { key: "contours", en: "Contours", zh: "等高线" },
+    { key: "creeks", en: "Creeks", zh: "溪流" },
+    { key: "roads", en: "Roads", zh: "道路" },
+    { key: "lakes", en: "Lakes", zh: "湖泊" },
+    { key: "venues", en: "Venues", zh: "场馆" },
+    { key: "buildings", en: "Buildings", zh: "建筑" },
+  ];
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState("overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [exploreOpen, setExploreOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
+  const legendRef = useRef<HTMLDivElement>(null);
+  const exploreRef = useRef<HTMLDivElement>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
@@ -67,20 +98,26 @@ export default function Header() {
   }, [isHome]);
 
   useEffect(() => {
-    if (!pickerOpen) return;
+    if (!pickerOpen && !legendOpen) return;
     const onDown = (e: PointerEvent) => {
-      if (!pickerRef.current?.contains(e.target as Node)) setPickerOpen(false);
+      if (pickerOpen && !pickerRef.current?.contains(e.target as Node)) setPickerOpen(false);
+      if (legendOpen && !legendRef.current?.contains(e.target as Node)) setLegendOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPickerOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setPickerOpen(false);
+        setLegendOpen(false);
+      }
     };
     document.addEventListener("pointerdown", onDown);
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
     };
-  }, [pickerOpen]);
+  }, [pickerOpen, legendOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -118,13 +155,40 @@ export default function Header() {
     };
   }, [menuOpen]);
 
+  useEffect(() => {
+    if (!exploreOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!exploreRef.current?.contains(e.target as Node)) setExploreOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExploreOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [exploreOpen]);
+
   function closeMenu() {
     setMenuOpen(false);
     requestAnimationFrame(() => menuBtnRef.current?.focus());
   }
 
-  const navItems = SECTIONS.filter((s) => ["profile", "experience", "projects", "about", "contact"].includes(s.id));
+  const navItems = SECTIONS.filter((s) => ["profile", "experience", "projects", "contact"].includes(s.id));
+  const exploreItems = [
+    { to: "/atlas", en: "Atlas", zh: "地图集", descEn: "States, campuses & postcards", descZh: "足迹、校园与明信片" },
+    { to: "/lab", en: "Lab", zh: "实验室", descEn: "Small GIS experiments", descZh: "交互式 GIS 小实验" },
+    { to: "/status", en: "Home Lab", zh: "家庭服务器", descEn: "Live hardware metrics", descZh: "硬件与运行数据" },
+  ];
+  const isExploreRoute = ["/atlas", "/lab", "/status"].some((r) => path.endsWith(r));
   const activeLayer = LAYER_OPTIONS.find((l) => l.id === mapMode) ?? LAYER_OPTIONS[0];
+  const showLegendTool = mapMode === "relief" || mapMode === "hillshade";
+  const baseDefaults = fullMap ? DEFAULT_EXPLORE_OVERLAYS : DEFAULT_OVERLAYS;
+  const hasActiveOverlay = (Object.keys(baseDefaults) as (keyof MapOverlays)[]).some(
+    (k) => activeOverlays[k] !== baseDefaults[k],
+  );
 
   return (
     <>
@@ -140,7 +204,51 @@ export default function Header() {
           </Link>
 
           <nav className="header-nav" aria-label={t("Navigation", "导航")}>
-            {navItems.map((item) => (
+            {navItems.slice(0, 3).map((item) => (
+              <Link
+                key={item.id}
+                to={`${home}#${item.id}`}
+                aria-current={isHome && active === item.id ? "location" : undefined}
+              >
+                {zh ? item.zh : item.en}
+              </Link>
+            ))}
+
+            <div className="nav-explore-wrap" ref={exploreRef}>
+              <button
+                type="button"
+                className="nav-explore-trigger"
+                aria-expanded={exploreOpen}
+                aria-haspopup="menu"
+                data-active={isExploreRoute || exploreOpen || (isHome && active === "about")}
+                onClick={() => setExploreOpen((v) => !v)}
+              >
+                <span>{t("Explore", "探索")}</span>
+                <ChevronDown size={12} className="explore-chevron" data-open={exploreOpen} aria-hidden="true" />
+              </button>
+
+              {exploreOpen && (
+                <div className="explore-popover" role="menu" aria-label={t("Explore pages", "探索页面")}>
+                  {exploreItems.map((item) => (
+                    <Link
+                      key={item.to}
+                      role="menuitem"
+                      className="explore-item"
+                      to={`${prefix}${item.to}`}
+                      onClick={() => setExploreOpen(false)}
+                    >
+                      <span className="explore-item-top">
+                        <strong>{zh ? item.zh : item.en}</strong>
+                        <ArrowUpRight size={12} aria-hidden="true" />
+                      </span>
+                      <span className="explore-item-sub">{zh ? item.descZh : item.descEn}</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {navItems.slice(3).map((item) => (
               <Link
                 key={item.id}
                 to={`${home}#${item.id}`}
@@ -154,6 +262,54 @@ export default function Header() {
           <div className="header-tools">
             {isHome && (
               <>
+                {showLegendTool && (
+                  <div className="legend-picker-wrap" ref={legendRef}>
+                    <button
+                      type="button"
+                      className="tool-btn tool-legend"
+                      aria-expanded={legendOpen}
+                      aria-haspopup="menu"
+                      data-has-active={hasActiveOverlay}
+                      aria-label={t("Map legend", "图例图层")}
+                      title={t("Map legend", "图例图层")}
+                      onClick={() => {
+                        setPickerOpen(false);
+                        setExploreOpen(false);
+                        setLegendOpen((v) => !v);
+                      }}
+                    >
+                      <SlidersHorizontal size={13} aria-hidden="true" />
+                      <span className="tool-legend-label">{t("Legend", "图例")}</span>
+                      {hasActiveOverlay && <i className="tool-legend-dot" aria-hidden="true" />}
+                    </button>
+
+                    {legendOpen && (
+                      <div className="legend-popover" role="menu" aria-label={t("Map legend", "图例图层")}>
+                        <div className="layer-overlays-head mono-meta">{t("LEGEND", "图例")}</div>
+                        <div className="legend-list">
+                          {OVERLAY_OPTIONS.map((ov) => (
+                            <button
+                              key={ov.key}
+                              type="button"
+                              role="menuitemcheckbox"
+                              aria-checked={activeOverlays[ov.key]}
+                              className="layer-toggle-row"
+                              data-active={activeOverlays[ov.key]}
+                              onClick={() => toggleActiveOverlay(ov.key)}
+                            >
+                              <span className="legend-item-label">
+                                <span className={`legend-swatch legend-swatch-${ov.key}`} aria-hidden="true" />
+                                <span>{zh ? ov.zh : ov.en}</span>
+                              </span>
+                              <i className="layer-toggle-switch" aria-hidden="true" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="layer-picker-wrap" ref={pickerRef}>
                   <button
                     type="button"
@@ -163,7 +319,11 @@ export default function Header() {
                     data-mode={mapMode}
                     aria-label={t("Map layers", "地图图层")}
                     title={t("Map layers", "地图图层")}
-                    onClick={() => setPickerOpen((v) => !v)}
+                    onClick={() => {
+                      setLegendOpen(false);
+                      setExploreOpen(false);
+                      setPickerOpen((v) => !v);
+                    }}
                   >
                     <Layers size={14} aria-hidden="true" />
                     <span className="tool-map-code">{activeLayer.code}</span>
@@ -199,11 +359,12 @@ export default function Header() {
                   className="tool-btn tool-expand"
                   data-active={fullMap}
                   aria-pressed={fullMap}
-                  aria-label={fullMap ? t("Exit map view", "退出全屏") : t("Explore map", "放大看图")}
-                  title={fullMap ? t("Exit map view (Esc)", "退出全屏 (Esc)") : t("Explore map", "放大看图")}
+                  aria-label={fullMap ? t("Exit map view", "退出全屏") : t("Explore map", "放大探索")}
+                  title={fullMap ? t("Exit map view (Esc)", "退出全屏 (Esc)") : t("Explore map", "放大探索")}
                   onClick={toggleFullMap}
                 >
-                  {fullMap ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
+                  {fullMap ? <Minimize2 size={13} aria-hidden="true" /> : <Maximize2 size={13} aria-hidden="true" />}
+                  <span className="tool-expand-label">{fullMap ? t("Exit", "退出") : t("Explore", "放大")}</span>
                 </button>
               </>
             )}
@@ -310,8 +471,33 @@ export default function Header() {
                   </button>
                 ))}
               </div>
+              {(mapMode === "relief" || mapMode === "hillshade") && (
+                <div className="drawer-overlays-row" role="group" aria-label={t("Overlays", "叠加图层")}>
+                  {OVERLAY_OPTIONS.map((ov) => (
+                    <button
+                      key={ov.key}
+                      type="button"
+                      className="layer-toggle-chip"
+                      data-active={activeOverlays[ov.key]}
+                      aria-pressed={activeOverlays[ov.key]}
+                      onClick={() => toggleActiveOverlay(ov.key)}
+                    >
+                      {zh ? ov.zh : ov.en}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
+
+          <div className="drawer-explore-row">
+            {exploreItems.map((item) => (
+              <Link key={item.to} className="drawer-explore-link" to={`${prefix}${item.to}`} onClick={() => setMenuOpen(false)}>
+                <span>{zh ? item.zh : item.en}</span>
+                <ArrowUpRight size={12} aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
 
           <div className="chapter-drawer-meta">
             <Link className="hairline-link" to={prefix + "/resume"} onClick={() => setMenuOpen(false)}>

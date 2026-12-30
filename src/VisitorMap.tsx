@@ -21,7 +21,7 @@ export default function VisitorMap() {
           setLoading(false);
           return;
         }
-      } catch (error) {
+      } catch {
         console.log("ipapi.co failed, trying geolocation-db...");
       }
       try {

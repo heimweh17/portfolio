@@ -1,5 +1,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import campusData from "../data/ufCampusGeo.json";
+import campusRoadsData from "../data/ufCampusRoads.json";
+import pondsData from "../data/ufPonds.json";
+import footprintsData from "../data/ufFootprints.json";
 import wideVectors from "../data/gnvWideVectors.json";
 import {
   clampMapView,
@@ -20,7 +23,7 @@ import {
   WIDE_MIN,
   type ContourTier,
 } from "../data/ufDem";
-import type { MapMode, ThemeMode } from "../data/mapContext";
+import type { MapMode, MapOverlays, ThemeMode } from "../data/mapContext";
 import type { DatumPayload } from "./HeroDatum";
 
 export interface MeasurePoint {
@@ -43,6 +46,7 @@ export interface HeroCanvasHandle {
 interface HeroCanvasProps {
   mode: MapMode;
   theme: ThemeMode;
+  overlays: MapOverlays;
   fullMap: boolean;
   viewState: MapViewState;
   measureActive: boolean;
@@ -61,7 +65,6 @@ const {
   lakes,
   stadium,
   oconnellPoly,
-  avenues,
   sw2ndAve,
   tower,
   swampCenter,
@@ -70,14 +73,46 @@ const {
 
 const LAKE_ALICE_POLY = lakes[0] ?? [];
 const LAKE_ALICE_CENTER = LAKE_ALICE_POLY.length ? polyCentroid(LAKE_ALICE_POLY) : [0.515, 0.585];
+const LIBERTY_POND = (pondsData as { ponds: { id: string; name: string; canvasLabel: string; poly: number[][]; center: [number, number] }[] }).ponds[0];
+const LIBERTY_POND_POLY = LIBERTY_POND?.poly ?? [];
+const FOOTPRINT_BUILDINGS: Record<string, number[][]> = (
+  footprintsData as { buildings: Record<string, number[][]> }
+).buildings;
+const FLAVET_FIELD = (
+  footprintsData as {
+    flavetField?: { name: string; canvasLabel: string; poly: number[][]; center: number[] } | null;
+  }
+).flavetField;
+const FLAVET_FIELD_POLY = FLAVET_FIELD?.poly ?? [];
+const BALLPARK = (
+  footprintsData as {
+    ballpark?: { name: string; canvasLabel: string; poly: number[][]; center: number[] } | null;
+  }
+).ballpark;
+const BALLPARK_POLY = BALLPARK?.poly ?? [];
 const SWAMP_POLY = stadium[0] ?? [];
 const OCONNELL_POLY = oconnellPoly?.[0] ?? [];
 
-/**
- * EXPERIMENTAL: whisper-subtle Gainesville creek lines (Hogtown Creek, Sweetwater Branch)
- * on the default landing hero (`DEM` / `Hillshade`). Flip to `false` to hide on hero instantly.
- */
-const SHOW_STREAMS_ON_HERO = true;
+function padBounds(poly: number[][], padX = 0.022, padY = 0.028): [number, number, number, number] | null {
+  if (!poly.length) return null;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const [x, y] of poly) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  return [minX - padX, maxX + padX, minY - padY, maxY + padY];
+}
+
+const AVOID_LABEL_BOXES = [
+  padBounds(LAKE_ALICE_POLY, 0.025, 0.03),
+  padBounds(LIBERTY_POND_POLY, 0.02, 0.025),
+  padBounds(FLAVET_FIELD_POLY, 0.026, 0.032),
+  padBounds(BALLPARK_POLY, 0.022, 0.028),
+  padBounds(SWAMP_POLY, 0.02, 0.024),
+  padBounds(OCONNELL_POLY, 0.02, 0.024),
+].filter((b): b is [number, number, number, number] => Boolean(b));
 
 type CreekDef = { name: string; paths: number[][][] };
 const CREEKS: CreekDef[] = (wideVectors as { creeks?: CreekDef[] }).creeks ?? [];
@@ -119,6 +154,51 @@ const LANDMARKS: LandmarkDef[] = [
     labelOffsetY: 0,
     isPolygon: true,
   },
+  ...(LIBERTY_POND
+    ? [
+        {
+          id: "liberty-pond",
+          name: LIBERTY_POND.name,
+          canvasLabel: LIBERTY_POND.canvasLabel,
+          pt: LIBERTY_POND.center,
+          hitRadius: 18,
+          labelOffsetX: 16,
+          labelOffsetY: 0,
+          isPolygon: true,
+          exploreOnly: true,
+        },
+      ]
+    : []),
+  ...(FLAVET_FIELD
+    ? [
+        {
+          id: "flavet",
+          name: FLAVET_FIELD.name,
+          canvasLabel: FLAVET_FIELD.canvasLabel,
+          pt: [FLAVET_FIELD.center[0], FLAVET_FIELD.center[1]] as [number, number],
+          hitRadius: 28,
+          labelOffsetX: 0,
+          labelOffsetY: -32,
+          isPolygon: true,
+          exploreOnly: true,
+        },
+      ]
+    : []),
+  ...(BALLPARK
+    ? [
+        {
+          id: "ballpark",
+          name: BALLPARK.name,
+          canvasLabel: BALLPARK.canvasLabel,
+          pt: [BALLPARK.center[0], BALLPARK.center[1]] as [number, number],
+          hitRadius: 24,
+          labelOffsetX: 20,
+          labelOffsetY: -12,
+          isPolygon: true,
+          exploreOnly: true,
+        },
+      ]
+    : []),
   {
     id: "tower",
     name: "Century Tower",
@@ -253,6 +333,7 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
   {
     mode,
     theme,
+    overlays,
     fullMap,
     viewState,
     measureActive,
@@ -272,6 +353,7 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
   const measurePtsRef = useRef(measurePoints);
   const scrubRef = useRef(scrubFrac);
   const fullMapRef = useRef(fullMap);
+  const overlaysRef = useRef(overlays);
   const lockRef = useRef<{
     nx: number;
     ny: number;
@@ -289,6 +371,11 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
   measurePtsRef.current = measurePoints;
   scrubRef.current = scrubFrac;
   fullMapRef.current = fullMap;
+  overlaysRef.current = overlays;
+
+  useEffect(() => {
+    redrawRef.current();
+  }, [overlays, fullMap]);
 
   useImperativeHandle(ref, () => ({
     clearLock: () => clearFnRef.current(),
@@ -346,6 +433,7 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
     const pctx = plate.getContext("2d");
     const hillshadeRaster = isHillshade ? buildHillshadeCanvas(isLight) : null;
     let builtTier: ContourTier | null = null;
+    let builtContours: boolean | null = null;
     let builtW = 0;
     let builtH = 0;
 
@@ -401,7 +489,8 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
 
     function hitCreek(px: number, py: number): CreekDef | null {
       if (!drawBase) return null;
-      if (!fullMapRef.current && !SHOW_STREAMS_ON_HERO) return null;
+      if (!overlaysRef.current.creeks) return null;
+      if (!fullMapRef.current && width < 640) return null;
       const v = viewRef.current;
       let best: CreekDef | null = null;
       let bestD = 9.5;
@@ -428,13 +517,27 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
         .filter((lm) => allowExplore || !lm.exploreOnly)
         .sort((a, b) => a.hitRadius - b.hitRadius);
       for (const lm of ordered) {
-        if (lm.id === "lake" && LAKE_ALICE_POLY.length && pointInPolygon(mx, my, LAKE_ALICE_POLY)) {
+        const ov = overlaysRef.current;
+        if (lm.id === "lake" && ov.lakes && LAKE_ALICE_POLY.length && pointInPolygon(mx, my, LAKE_ALICE_POLY)) {
           return lm;
         }
-        if (lm.id === "swamp" && SWAMP_POLY.length && pointInPolygon(mx, my, SWAMP_POLY)) {
+        if (lm.id === "liberty-pond" && allowExplore && ov.lakes && LIBERTY_POND_POLY.length && pointInPolygon(mx, my, LIBERTY_POND_POLY)) {
           return lm;
         }
-        if (lm.id === "oconnell" && OCONNELL_POLY.length && pointInPolygon(mx, my, OCONNELL_POLY)) {
+        if (lm.id === "flavet" && allowExplore && ov.venues && FLAVET_FIELD_POLY.length && pointInPolygon(mx, my, FLAVET_FIELD_POLY)) {
+          return lm;
+        }
+        if (lm.id === "ballpark" && allowExplore && ov.venues && BALLPARK_POLY.length && pointInPolygon(mx, my, BALLPARK_POLY)) {
+          return lm;
+        }
+        if (lm.id === "swamp" && ov.venues && SWAMP_POLY.length && pointInPolygon(mx, my, SWAMP_POLY)) {
+          return lm;
+        }
+        if (lm.id === "oconnell" && ov.venues && OCONNELL_POLY.length && pointInPolygon(mx, my, OCONNELL_POLY)) {
+          return lm;
+        }
+        const bPoly = FOOTPRINT_BUILDINGS[lm.id];
+        if (bPoly?.length && lm.id !== "tower" && pointInPolygon(mx, my, bPoly)) {
           return lm;
         }
         const [lx, ly] = mapToScreen(lm.pt[0], lm.pt[1], width, height, v);
@@ -452,7 +555,9 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
 
     function renderPlate(tier: ContourTier) {
       if (!pctx || width <= 0 || height <= 0) return;
+      const showContours = overlaysRef.current.contours;
       builtTier = tier;
+      builtContours = showContours;
       builtW = width;
       builtH = height;
 
@@ -488,16 +593,17 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
         pctx.restore();
       }
 
-      // 1b. Multi-scale generalized USGS 3DEP elevation contours:
-      // - macro (default hero):  10 calm, sweeping print-grade curves (native DPR!)
-      // - medium (explore map):  16 balanced contours across full Gainesville
-      // - detail (zoom >= 1.55): 22 crisp true-3DEP contours
-      const levels = isMacro ? (width < 640 ? 7 : 10) : tier === "medium" ? 16 : 22;
-      const scCols = isMacro ? 124 : tier === "medium" ? 160 : 210;
-      const scRows = isMacro ? 78 : tier === "medium" ? 96 : 126;
+      // 1b. Multi-scale generalized USGS 3DEP elevation contours (toggleable in Legend)
+      if (!showContours) return;
+      // - macro (default hero):  20 calm, print-grade curves (mobile: 12)
+      // - medium (explore map):  28 balanced contours across full Gainesville
+      // - detail (zoom >= 1.55): 36 crisp true-3DEP contours
+      const levels = isMacro ? (width < 640 ? 12 : 20) : tier === "medium" ? 28 : 36;
+      const scCols = isMacro ? 180 : tier === "medium" ? 200 : 230;
+      const scRows = isMacro ? 112 : tier === "medium" ? 120 : 138;
       const cellW = pW / (scCols - 1);
       const cellH = pH / (scRows - 1);
-      const field = new Float32Array(scCols * scRows);
+      const rawField = new Float32Array(scCols * scRows);
 
       for (let r = 0; r < scRows; r++) {
         const py = pTop + r * cellH;
@@ -505,7 +611,31 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
         for (let c = 0; c < scCols; c++) {
           const px = pLeft + c * cellW;
           const wx = isMacro ? ((px - offX) / drawW + 0.5) * 0.5 : c / (scCols - 1);
-          field[r * scCols + c] = sampleWideTier(tier, wx, wy);
+          rawField[r * scCols + c] = sampleWideTier(tier, wx, wy);
+        }
+      }
+
+      // Separable smoothing pass melts away micro-ripples so denser contours flow like silk
+      const smoothPasses = isMacro ? 4 : tier === "medium" ? 3 : 2;
+      const field = rawField;
+      const scratch = new Float32Array(scCols * scRows);
+      for (let pass = 0; pass < smoothPasses; pass++) {
+        // Horizontal 1-2-1 blur
+        for (let r = 0; r < scRows; r++) {
+          const rowOff = r * scCols;
+          scratch[rowOff] = field[rowOff];
+          scratch[rowOff + scCols - 1] = field[rowOff + scCols - 1];
+          for (let c = 1; c < scCols - 1; c++) {
+            scratch[rowOff + c] = (field[rowOff + c - 1] + 2 * field[rowOff + c] + field[rowOff + c + 1]) * 0.25;
+          }
+        }
+        // Vertical 1-2-1 blur
+        for (let c = 0; c < scCols; c++) {
+          field[c] = scratch[c];
+          field[(scRows - 1) * scCols + c] = scratch[(scRows - 1) * scCols + c];
+          for (let r = 1; r < scRows - 1; r++) {
+            field[r * scCols + c] = (scratch[(r - 1) * scCols + c] + 2 * scratch[r * scCols + c] + scratch[(r + 1) * scCols + c]) * 0.25;
+          }
         }
       }
 
@@ -523,23 +653,23 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
 
       for (let li = 0; li < levels; li++) {
         const iso = minV + ((maxV - minV) * li) / (levels - 1);
-        const isMajor = li % (isMacro ? 2 : 3) === 0;
+        const isMajor = li % (isMacro ? 4 : 4) === 0;
         const isMobileMacro = isMacro && width < 640;
         const alpha = isHillshade
           ? isLight
-            ? isMajor ? 0.2 : 0.075
+            ? isMajor ? 0.28 : 0.105
             : isMajor ? 0.19 : 0.07
           : isMobileMacro
             ? isLight
-              ? isMajor ? 0.25 : 0.085
-              : isMajor ? 0.21 : 0.075
+              ? isMajor ? 0.30 : 0.11
+              : isMajor ? 0.27 : 0.10
             : isLight
-              ? isMajor ? 0.34 : 0.14
-              : isMajor ? 0.29 : 0.12;
+              ? isMajor ? 0.32 : 0.13
+              : isMajor ? 0.27 : 0.11;
 
         pctx.beginPath();
         pctx.strokeStyle = `rgba(${inkRGB}, ${alpha})`;
-        pctx.lineWidth = isMajor ? 1.15 : 0.65;
+        pctx.lineWidth = isMajor ? 1.05 : 0.65;
 
         let placedOnThisLevel = false;
         let bestExploreCand: { x: number; y: number; angle: number; score: number } | null = null;
@@ -580,8 +710,17 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
                 const mx = (ax + bx) * 0.5;
                 const my = (ay + by) * 0.5;
                 if (!isMacro) {
-                  // Keep Explore-map contour labels well inside the interior (never hugged into outer corners!)
+                  // Keep Explore-map contour labels well inside the interior AND clear of lakes, Flavet Field, venues!
+                  const mapX = (mx - offX) / Math.max(1, drawW);
+                  const mapY = (my - offY) / Math.max(1, drawH);
+                  const hitsProtected = AVOID_LABEL_BOXES.some(
+                    ([minX, maxX, minY, maxY]) => mapX > minX && mapX < maxX && mapY > minY && mapY < maxY,
+                  );
+                  const nearMuseumCorridor =
+                    tier === "detail" && mapX > 0.56 && mapX < 0.78 && mapY > 0.56 && mapY < 0.625;
                   const inSafeInterior =
+                    !hitsProtected &&
+                    !nearMuseumCorridor &&
                     mx > pLeft + pW * 0.22 &&
                     mx < pLeft + pW * 0.78 &&
                     my > pTop + pH * 0.22 &&
@@ -670,11 +809,29 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
       const bgRGB = isSatellite ? "9, 14, 20" : isLight ? "243, 247, 251" : "9, 14, 20";
 
       ctx.save();
+      // Hover ALWAYS reveals real Lake Alice / Swamp / O'Connell polygons even when landing hero defaults to quiet dots!
       if (lm.id === "lake" && LAKE_ALICE_POLY.length) {
         ctx.fillStyle = `rgba(${inkRGB}, ${strong ? 0.25 : 0.18})`;
         ctx.strokeStyle = `rgba(${inkRGB}, 0.88)`;
         ctx.lineWidth = 1.45;
         drawScreenPoly(ctx, LAKE_ALICE_POLY, v, ctx.fillStyle);
+      } else if (lm.id === "liberty-pond" && LIBERTY_POND_POLY.length) {
+        ctx.fillStyle = `rgba(${inkRGB}, ${strong ? 0.28 : 0.2})`;
+        ctx.strokeStyle = `rgba(${inkRGB}, 0.9)`;
+        ctx.lineWidth = 1.45;
+        drawScreenPoly(ctx, LIBERTY_POND_POLY, v, ctx.fillStyle);
+      } else if (lm.id === "flavet" && FLAVET_FIELD_POLY.length) {
+        ctx.fillStyle = `rgba(${inkRGB}, ${strong ? 0.22 : 0.16})`;
+        ctx.strokeStyle = `rgba(${inkRGB}, 0.85)`;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 3]);
+        drawScreenPoly(ctx, FLAVET_FIELD_POLY, v, ctx.fillStyle);
+        ctx.setLineDash([]);
+      } else if (lm.id === "ballpark" && BALLPARK_POLY.length) {
+        ctx.fillStyle = `rgba(${inkRGB}, ${strong ? 0.28 : 0.2})`;
+        ctx.strokeStyle = `rgba(${inkRGB}, 0.9)`;
+        ctx.lineWidth = 1.45;
+        drawScreenPoly(ctx, BALLPARK_POLY, v, ctx.fillStyle);
       } else if (lm.id === "swamp" && SWAMP_POLY.length) {
         ctx.fillStyle = `rgba(${inkRGB}, ${strong ? 0.28 : 0.2})`;
         ctx.strokeStyle = `rgba(${inkRGB}, 0.9)`;
@@ -685,6 +842,12 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
         ctx.strokeStyle = `rgba(${inkRGB}, 0.9)`;
         ctx.lineWidth = 1.5;
         drawScreenPoly(ctx, OCONNELL_POLY, v, ctx.fillStyle);
+      } else if (FOOTPRINT_BUILDINGS[lm.id]?.length && lm.id !== "tower") {
+        // Scheme A: hovering a building reveals its real architectural OSM footprint!
+        ctx.fillStyle = `rgba(${inkRGB}, ${strong ? 0.3 : 0.22})`;
+        ctx.strokeStyle = `rgba(${inkRGB}, 0.92)`;
+        ctx.lineWidth = 1.35;
+        drawScreenPoly(ctx, FOOTPRINT_BUILDINGS[lm.id], v, ctx.fillStyle);
       } else {
         const [lx, ly] = mapToScreen(lm.pt[0], lm.pt[1], width, height, v);
         ctx.strokeStyle = `rgba(${inkRGB}, 0.88)`;
@@ -719,10 +882,10 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
       const { drawW, drawH, offX, offY } = getCampusFit(width, height);
       onScaleUpdate(computeScaleBar(drawW * v.zoom, widthKm, width < 500 ? 150 : 210));
 
-      // Rebuild cached plate cleanly whenever tier switches (default -> explore -> zoom detail)
+      // Rebuild cached plate cleanly whenever tier or contours toggle changes
       if (drawBase) {
         const tier = desiredTier();
-        if (builtTier !== tier || builtW !== width || builtH !== height) {
+        if (builtTier !== tier || builtContours !== overlaysRef.current.contours || builtW !== width || builtH !== height) {
           renderPlate(tier);
         }
       }
@@ -761,44 +924,54 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
 
-        // Surrounding Gainesville lakes (Bivens Arm, Clear Lake, etc.) in Explore Map
-        if (showExploreNet && wideVectors.lakes?.length) {
+        const ov = overlaysRef.current;
+        const showCreeks = ov.creeks && (showExploreNet || !isMobileHero);
+        const showLakes = ov.lakes;
+        const showRoads = ov.roads;
+        const showVenues = ov.venues;
+
+        // Surrounding Gainesville lakes (Bivens Arm, Clear Lake, etc.) in Explore Map when Lakes is ON
+        if (showExploreNet && showLakes && wideVectors.lakes?.length) {
           ctx.fillStyle = `rgba(${inkRGB}, ${isLight ? 0.16 : 0.17})`;
           ctx.strokeStyle = `rgba(${inkRGB}, ${isLight ? 0.4 : 0.36})`;
           ctx.lineWidth = 1.0;
           drawScreenPaths(ctx, wideVectors.lakes, v, ctx.fillStyle, true);
         }
 
-        // Experimental Gainesville creeks (hidden on narrow mobile landing hero for pure serenity)
-        if (CREEKS.length && (showExploreNet || (SHOW_STREAMS_ON_HERO && !isMobileHero))) {
-          const baseAlpha = showExploreNet ? (isLight ? 0.42 : 0.38) : isLight ? 0.24 : 0.22;
+        // Gainesville creeks (Hogtown Creek / Sweetwater Branch) — visible by default on desktop hero
+        if (CREEKS.length && showCreeks) {
+          const baseAlpha = showExploreNet ? (isLight ? 0.42 : 0.38) : isLight ? 0.3 : 0.27;
           for (const cr of CREEKS) {
             const isActive = hoveredCreek?.name === cr.name;
             ctx.strokeStyle = isActive
               ? `rgba(${inkRGB}, ${isLight ? 0.88 : 0.86})`
               : `rgba(${inkRGB}, ${baseAlpha})`;
-            ctx.lineWidth = isActive ? 1.8 : 0.9;
+            ctx.lineWidth = isActive ? 1.8 : 0.95;
             drawScreenPaths(ctx, cr.paths, v, undefined, false);
           }
         }
 
-        // Unified seamless road network (omitted on mobile landing hero so nothing slashes behind the title!)
-        if (!isMobileHero) {
+        // Unified seamless road network (rich campus majors + minors when Roads legend toggle is ON)
+        if (showRoads) {
           const casingColor = `rgba(${bgRGB}, ${isLight ? 0.72 : 0.78})`;
-          const majorColor = isLight ? "rgba(58, 68, 78, 0.34)" : "rgba(220, 228, 236, 0.25)";
-          const minorColor = isLight ? "rgba(58, 68, 78, 0.27)" : "rgba(220, 228, 236, 0.20)";
+          const majorColor = isLight ? "rgba(58, 68, 78, 0.36)" : "rgba(220, 228, 236, 0.28)";
+          const minorColor = isLight ? "rgba(58, 68, 78, 0.22)" : "rgba(220, 228, 236, 0.16)";
           const interstateColor = isLight ? "rgba(44, 54, 66, 0.42)" : "rgba(228, 234, 240, 0.31)";
 
-          const majorSet = showExploreNet ? wideVectors.roadsMajor : avenues;
-          const minorSet = showExploreNet ? [...wideVectors.roadsMinor, ...(sw2ndAve ?? [])] : (sw2ndAve ?? []);
+          const majorSet = wideVectors.roadsMajor;
+          const minorSet = [
+            ...wideVectors.roadsMinor,
+            ...campusRoadsData.roads,
+            ...(sw2ndAve ?? []),
+          ];
 
           // Pass 1: clean background casings
           ctx.strokeStyle = casingColor;
           if (minorSet.length) {
-            ctx.lineWidth = 2.2;
+            ctx.lineWidth = showExploreNet ? 2.2 : 1.8;
             drawScreenPaths(ctx, minorSet, v, undefined, false);
           }
-          ctx.lineWidth = 3.0;
+          ctx.lineWidth = showExploreNet ? 3.0 : 2.5;
           drawScreenPaths(ctx, majorSet, v, undefined, false);
           if (showExploreNet && wideVectors.interstate?.length) {
             ctx.lineWidth = 3.8;
@@ -808,11 +981,11 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
           // Pass 2: crisp centerlines
           if (minorSet.length) {
             ctx.strokeStyle = minorColor;
-            ctx.lineWidth = 0.85;
+            ctx.lineWidth = showExploreNet ? 0.85 : 0.7;
             drawScreenPaths(ctx, minorSet, v, undefined, false);
           }
           ctx.strokeStyle = majorColor;
-          ctx.lineWidth = 1.05;
+          ctx.lineWidth = showExploreNet ? 1.05 : 0.95;
           drawScreenPaths(ctx, majorSet, v, undefined, false);
           if (showExploreNet && wideVectors.interstate?.length) {
             ctx.strokeStyle = interstateColor;
@@ -821,47 +994,90 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
           }
         }
 
-        // Lake Alice (whisper-subtle embossed watermark on mobile landing hero)
-        ctx.fillStyle = `rgba(${inkRGB}, ${isMobileHero ? 0.06 : isLight ? 0.18 : 0.2})`;
-        ctx.strokeStyle = `rgba(${inkRGB}, ${isMobileHero ? (isLight ? 0.26 : 0.22) : isLight ? 0.52 : 0.46})`;
-        ctx.lineWidth = isMobileHero ? 0.85 : 1.15;
-        drawScreenPaths(ctx, lakes, v, ctx.fillStyle, true);
+        // Lake Alice (always when Lakes is ON) + Liberty Pond (Explore map only!)
+        if (showLakes) {
+          ctx.fillStyle = `rgba(${inkRGB}, ${isMobileHero ? 0.08 : isLight ? 0.18 : 0.2})`;
+          ctx.strokeStyle = `rgba(${inkRGB}, ${isMobileHero ? (isLight ? 0.34 : 0.28) : isLight ? 0.52 : 0.46})`;
+          ctx.lineWidth = isMobileHero ? 0.9 : 1.15;
+          drawScreenPaths(ctx, lakes, v, ctx.fillStyle, true);
+          if (showExploreNet && LIBERTY_POND_POLY.length) {
+            drawScreenPoly(ctx, LIBERTY_POND_POLY, v, ctx.fillStyle);
+          }
+        }
 
-        // Ben Hill Griffin Stadium ("The Swamp")
-        ctx.fillStyle = `rgba(${inkRGB}, ${isMobileHero ? 0.055 : isLight ? 0.15 : 0.16})`;
-        ctx.strokeStyle = `rgba(${inkRGB}, ${isMobileHero ? (isLight ? 0.28 : 0.24) : isLight ? 0.56 : 0.52})`;
-        ctx.lineWidth = isMobileHero ? 0.9 : 1.25;
-        drawScreenPaths(ctx, stadium, v, ctx.fillStyle, true);
+        // Flavet Field (Explore map only — quiet dashed field silhouette!)
+        if (showExploreNet && showVenues && FLAVET_FIELD_POLY.length) {
+          ctx.fillStyle = `rgba(${inkRGB}, ${isLight ? 0.09 : 0.09})`;
+          ctx.strokeStyle = `rgba(${inkRGB}, ${isLight ? 0.38 : 0.34})`;
+          ctx.lineWidth = 0.95;
+          ctx.setLineDash([3.5, 3]);
+          drawScreenPoly(ctx, FLAVET_FIELD_POLY, v, ctx.fillStyle);
+          ctx.setLineDash([]);
+        }
 
-        // O'Connell Center / Exactech Arena polygon footprint
-        if (oconnellPoly?.length) {
-          ctx.fillStyle = `rgba(${inkRGB}, ${isMobileHero ? 0.055 : isLight ? 0.15 : 0.16})`;
-          ctx.strokeStyle = `rgba(${inkRGB}, ${isMobileHero ? (isLight ? 0.28 : 0.24) : isLight ? 0.56 : 0.52})`;
+        // Condron Family Ballpark (UF Baseball — Explore map only!)
+        if (showExploreNet && showVenues && BALLPARK_POLY.length) {
+          ctx.fillStyle = `rgba(${inkRGB}, ${isLight ? 0.15 : 0.16})`;
+          ctx.strokeStyle = `rgba(${inkRGB}, ${isLight ? 0.56 : 0.52})`;
+          ctx.lineWidth = 1.25;
+          drawScreenPoly(ctx, BALLPARK_POLY, v, ctx.fillStyle);
+        }
+
+        // All landmark building footprints (one-click Buildings toggle in Legend; default OFF)
+        if (ov.buildings) {
+          ctx.fillStyle = `rgba(${inkRGB}, ${isLight ? 0.13 : 0.13})`;
+          ctx.strokeStyle = `rgba(${inkRGB}, ${isLight ? 0.48 : 0.44})`;
+          ctx.lineWidth = 1.05;
+          for (const [key, poly] of Object.entries(FOOTPRINT_BUILDINGS)) {
+            if (!poly?.length || key === "tower") continue;
+            const lmDef = LANDMARKS.find((l) => l.id === key);
+            if (lmDef?.exploreOnly && !fullMapRef.current) continue;
+            drawScreenPoly(ctx, poly, v, ctx.fillStyle);
+          }
+          // Architectural square tower mark for Century Tower when Buildings layer is ON
+          const [tx, ty] = mapToScreen(tower[0], tower[1], width, height, v);
+          const half = 4.2;
+          ctx.fillRect(tx - half, ty - half, half * 2, half * 2);
+          ctx.strokeRect(tx - half, ty - half, half * 2, half * 2);
+        }
+
+        // Ben Hill Griffin Stadium ("The Swamp") — shown when Venues overlay is ON or inside Explore map
+        if (showVenues) {
+          ctx.fillStyle = `rgba(${inkRGB}, ${isMobileHero ? 0.08 : isLight ? 0.15 : 0.16})`;
+          ctx.strokeStyle = `rgba(${inkRGB}, ${isMobileHero ? (isLight ? 0.36 : 0.32) : isLight ? 0.56 : 0.52})`;
+          ctx.lineWidth = isMobileHero ? 0.9 : 1.25;
+          drawScreenPaths(ctx, stadium, v, ctx.fillStyle, true);
+        }
+
+        // O'Connell Center / Exactech Arena — shown when Venues overlay is ON or inside Explore map
+        if (showVenues && oconnellPoly?.length) {
+          ctx.fillStyle = `rgba(${inkRGB}, ${isMobileHero ? 0.08 : isLight ? 0.15 : 0.16})`;
+          ctx.strokeStyle = `rgba(${inkRGB}, ${isMobileHero ? (isLight ? 0.36 : 0.32) : isLight ? 0.56 : 0.52})`;
           ctx.lineWidth = isMobileHero ? 0.9 : 1.25;
           drawScreenPaths(ctx, oconnellPoly, v, ctx.fillStyle, true);
         }
         ctx.restore();
 
-        // Subtle calm reading veil (fades away completely inside full-map explore mode!)
+        // Subtle calm reading veil (pulled back slightly on desktop so left-side contours breathe!)
         if (!fullMapRef.current) {
           if (isMobileHero) {
             const mobileVeil = ctx.createLinearGradient(0, height * 0.44, 0, height * 0.92);
             mobileVeil.addColorStop(0, `rgba(${bgRGB}, 0)`);
-            mobileVeil.addColorStop(0.55, `rgba(${bgRGB}, ${isLight ? 0.62 : 0.56})`);
-            mobileVeil.addColorStop(1, `rgba(${bgRGB}, ${isLight ? 0.98 : 0.96})`);
+            mobileVeil.addColorStop(0.55, `rgba(${bgRGB}, ${isLight ? 0.58 : 0.5})`);
+            mobileVeil.addColorStop(1, `rgba(${bgRGB}, ${isLight ? 0.96 : 0.94})`);
             ctx.fillStyle = mobileVeil;
             ctx.fillRect(0, height * 0.44, width, height * 0.56);
           } else {
             const veil = ctx.createRadialGradient(
-              width * 0.19,
+              width * 0.16,
               height * 0.78,
-              width * 0.04,
-              width * 0.19,
+              width * 0.015,
+              width * 0.16,
               height * 0.78,
-              Math.max(width, height) * 0.42,
+              Math.max(width, height) * 0.24,
             );
-            veil.addColorStop(0, `rgba(${bgRGB}, ${isLight ? 0.96 : 0.94})`);
-            veil.addColorStop(0.58, `rgba(${bgRGB}, ${isLight ? 0.55 : 0.46})`);
+            veil.addColorStop(0, `rgba(${bgRGB}, ${isLight ? 0.72 : 0.68})`);
+            veil.addColorStop(0.55, `rgba(${bgRGB}, ${isLight ? 0.22 : 0.18})`);
             veil.addColorStop(1, `rgba(${bgRGB}, 0)`);
             ctx.fillStyle = veil;
             ctx.fillRect(0, 0, width, height);
@@ -895,7 +1111,14 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
       for (const lm of LANDMARKS) {
         if (lm.exploreOnly && !fullMapRef.current) continue;
         if (isMobileLanding && !isBasemap) continue;
-        if (!isBasemap && lm.isPolygon) continue;
+        const ovNow = overlaysRef.current;
+        const shownAsPoly =
+          lm.id === "lake" || lm.id === "liberty-pond"
+            ? ovNow.lakes
+            : lm.id === "swamp" || lm.id === "oconnell" || lm.id === "flavet" || lm.id === "ballpark"
+              ? ovNow.venues
+              : ovNow.buildings && (lm.id === "tower" || Boolean(FOOTPRINT_BUILDINGS[lm.id]?.length));
+        if (!isBasemap && shownAsPoly) continue;
 
         const [lx, ly] = mapToScreen(lm.pt[0], lm.pt[1], width, height, v);
 
@@ -927,7 +1150,7 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
       if (drawBase && fullMapRef.current && width >= 760) {
         const spots = [
           { nx: 0.66, ny: 0.18 },
-          { nx: 0.58, ny: 0.52 },
+          { nx: 0.59, ny: 0.47 },
           { nx: 0.72, ny: 0.74 },
         ];
         ctx.font = '500 10px ui-monospace, "Cascadia Code", Menlo, monospace';
@@ -939,7 +1162,15 @@ const HeroCanvas = forwardRef<HeroCanvasHandle, HeroCanvasProps>(function HeroCa
           ctx.beginPath();
           ctx.arc(sx, sy, 1.6, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillText(`${Math.round(sampleDem(s.nx, s.ny))} m`, sx + 6, sy);
+          const heightLabel = `${Math.round(sampleDem(s.nx, s.ny))} m`;
+          if (isLight && isHillshade) {
+            ctx.save();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "rgba(255,255,255,.85)";
+            ctx.strokeText(heightLabel, sx + 6, sy);
+            ctx.restore();
+          }
+          ctx.fillText(heightLabel, sx + 6, sy);
         }
       }
 

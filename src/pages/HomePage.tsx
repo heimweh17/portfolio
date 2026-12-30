@@ -49,14 +49,14 @@ const EXP_METRICS: Record<string, { en: string; zh: string }> = {
 
 const ORDERED_SLUGS = [
   "geography-dashboard",
-  "saturday-lab",
   "home-lab-infrastructure",
+  "saturday-lab",
   "geo-info-desk",
   "scamshield-hub",
 ];
 
 export default function HomePage() {
-  const { theme, mapMode, fullMap, setFullMap } = useMapTheme();
+  const { theme, mapMode, overlays, exploreOverlays, fullMap, setFullMap } = useMapTheme();
   const { zh, prefix, t } = useLocale();
   const [activeExp, setActiveExp] = useState<string | null>(null);
   const [showMore, setShowMore] = useState<boolean>(() => {
@@ -231,6 +231,7 @@ export default function HomePage() {
             ref={canvasRef}
             mode={mapMode}
             theme={theme}
+            overlays={fullMap ? exploreOverlays : overlays}
             fullMap={fullMap}
             viewState={viewState}
             measureActive={measureActive}
@@ -407,10 +408,10 @@ export default function HomePage() {
                   type="button"
                   className="mobile-explore-btn"
                   onClick={() => setFullMap(true)}
-                  aria-label={t("Explore map", "放大看图")}
+                  aria-label={t("Explore map", "放大探索")}
                 >
                   <Maximize2 size={12} aria-hidden="true" />
-                  <span>{t("Map", "地图")}</span>
+                  <span>{t("Explore", "放大地图")}</span>
                 </button>
                 <Link className="hero-down-btn" to="#profile" aria-label={t("Scroll down", "向下浏览")}>
                   <ArrowDown size={16} aria-hidden="true" />
@@ -525,7 +526,7 @@ export default function HomePage() {
           <div className="wrap">
             <div className="works-head">
               <h2 id="projects-title" className="chapter-title">
-                {t("Works", "项目")}
+                {t("Projects", "项目")}
               </h2>
             </div>
 
@@ -666,10 +667,20 @@ export default function HomePage() {
                       "高中暑假在夏令营教过数学，大学里参与筹办校园活动，也参加过舞狮舞龙表演。不写代码的时候，喜欢逛地图、自驾出游、打羽毛球和匹克球。",
                     )}
                   </p>
-                  <Link className="interlude-more-btn" to={prefix + "/beyond-work"}>
-                    <span>{t("More", "更多")}</span>
-                    <ArrowUpRight size={15} aria-hidden="true" />
-                  </Link>
+                  <div className="interlude-actions">
+                    <Link className="interlude-more-btn" to={prefix + "/beyond-work"}>
+                      <span>{t("More", "更多")}</span>
+                      <ArrowUpRight size={15} aria-hidden="true" />
+                    </Link>
+                    <Link className="interlude-more-btn" to={prefix + "/atlas"}>
+                      <span>{t("Atlas", "地图集")}</span>
+                      <ArrowUpRight size={15} aria-hidden="true" />
+                    </Link>
+                    <Link className="interlude-more-btn" to={prefix + "/lab"}>
+                      <span>{t("Lab", "实验室")}</span>
+                      <ArrowUpRight size={15} aria-hidden="true" />
+                    </Link>
+                  </div>
                 </div>
               </div>
             </Reveal>
